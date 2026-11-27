@@ -1,1154 +1,607 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>铝挤散热片 STL 生成器</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>散热底板 模型生成器（STEP / STL / DXF）</title>
 <style>
-  :root {
-    --bg: #0f1117;
-    --panel: #1a1d2e;
-    --border: #2a2d3e;
-    --text: #e0e0e8;
-    --muted: #8888a0;
-    --accent: #4a9eff;
-    --accent-hover: #6ab0ff;
-    --success: #4ade80;
-    --error: #f87171;
-    --input-bg: #12141f;
+  :root{
+    --bg:#f4f6f8; --panel:#ffffff; --line:#dde3ea; --ink:#1d2733; --sub:#63707f;
+    --accent:#1f6feb; --accent-d:#1552b5; --warn:#b3541e; --ok:#1f7a4d;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 24px;
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+    display:flex; flex-direction:column; min-height:100%;
   }
-  .container { max-width: 1200px; margin: 0 auto; }
-  h1 {
-    font-size: 22px;
-    font-weight: 600;
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  header{
+    padding:16px 22px; background:linear-gradient(120deg,#12283f,#1d4a7a 60%,#256fa8);
+    color:#fff; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
   }
-  h1 .icon { font-size: 28px; }
-  .subtitle {
-    color: var(--muted);
-    font-size: 13px;
-    margin-bottom: 24px;
+  header h1{font-size:18px; margin:0; letter-spacing:.5px; font-weight:600}
+  header p{margin:0; font-size:12.5px; color:#c8dcf0}
+  main{flex:1; display:grid; grid-template-columns:360px 1fr; gap:16px; padding:16px 22px 20px}
+  @media (max-width:900px){ main{grid-template-columns:1fr} }
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 1px 2px rgba(20,40,60,.05)}
+  .panel-pad{padding:14px 16px 16px}
+  h2{font-size:13.5px; margin:0 0 10px; color:var(--sub); font-weight:600; letter-spacing:.4px}
+  .fields{display:grid; grid-template-columns:1fr 1fr; gap:9px 10px}
+  .field label{display:block; font-size:12px; color:var(--sub); margin-bottom:4px}
+  .field label b{color:#33455a; font-weight:600}
+  .inputwrap{position:relative}
+  .inputwrap input{
+    width:100%; padding:7px 30px 7px 9px; font-size:13.5px; color:var(--ink);
+    border:1px solid var(--line); border-radius:8px; background:#fbfcfd; outline:none;
+    font-variant-numeric:tabular-nums;
   }
-  .layout {
-    display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 20px;
-    min-height: 500px;
+  .inputwrap input:focus{border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px rgba(31,111,235,.12)}
+  .inputwrap input.bad{border-color:#c0392b; background:#fff5f4}
+  .unit{position:absolute; right:8px; top:50%; transform:translateY(-50%); font-size:11px; color:#9aa7b3; pointer-events:none}
+  .results{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .kv{border:1px solid var(--line); border-radius:9px; padding:8px 10px; background:#fafbfc}
+  .kv span{display:block; font-size:11px; color:var(--sub)}
+  .kv strong{font-size:15px; font-weight:600; font-variant-numeric:tabular-nums}
+  .kv strong small{font-size:11px; color:var(--sub); font-weight:400}
+  .note{font-size:11.5px; line-height:1.6; color:var(--sub); margin-top:10px}
+  .warn{
+    margin-top:10px; padding:8px 10px; border-radius:8px; font-size:12px; line-height:1.55;
+    background:#fff6ef; border:1px solid #f3d8c4; color:var(--warn); display:none;
   }
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
+  .warn.show{display:block}
+  .actions{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px}
+  button{
+    font:inherit; font-size:13px; padding:9px 14px; border-radius:9px; border:1px solid var(--line);
+    background:#fff; color:var(--ink); cursor:pointer; transition:.15s;
   }
-  .panel h2 {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 16px;
+  button:hover{border-color:#c6d2de; background:#f7fafd}
+  button.primary{grid-column:1 / -1; background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{background:var(--accent-d); border-color:var(--accent-d)}
+  button.primary:disabled{background:#a9bdd6; border-color:#a9bdd6; cursor:not-allowed}
+  button.small{grid-column:1 / -1; padding:6px 12px; font-size:12px; color:var(--sub)}
+  .stage{position:relative; overflow:hidden; min-height:420px; background:
+     radial-gradient(circle at 62% 34%, #ffffff 0%, #eef2f6 58%, #e4eaf1 100%)}
+  .stage canvas{display:block; width:100%; height:100%}
+  .hint{
+    position:absolute; left:14px; bottom:12px; font-size:11.5px; color:#7d8b99;
+    background:rgba(255,255,255,.78); border:1px solid var(--line); border-radius:20px; padding:4px 11px;
+    backdrop-filter:blur(3px);
   }
-  .param-group {
-    margin-bottom: 14px;
+  .badge{
+    position:absolute; right:14px; top:12px; font-size:11.5px; color:#2b4a68;
+    background:rgba(255,255,255,.8); border:1px solid var(--line); border-radius:20px; padding:4px 11px;
+    font-variant-numeric:tabular-nums;
   }
-  .param-group label {
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .param-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .param-row .param-group { margin-bottom: 0; }
-  input[type="number"] {
-    width: 100%;
-    padding: 8px 10px;
-    background: var(--input-bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text);
-    font-size: 14px;
-    outline: none;
-    transition: border-color 0.15s;
-  }
-  input[type="number"]:focus {
-    border-color: var(--accent);
-  }
-  input[type="number"]:invalid {
-    border-color: var(--error);
-  }
-  .section-divider {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 16px 0;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 10px 20px;
-    border: none;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .btn-primary {
-    background: var(--accent);
-    color: #fff;
-    width: 100%;
-    justify-content: center;
-  }
-  .btn-primary:hover { background: var(--accent-hover); }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-secondary {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 8px 16px;
-  }
-  .btn-secondary:hover { border-color: var(--accent); }
-  .preview-area {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: var(--input-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    min-height: 400px;
-    position: relative;
-    overflow: hidden;
-  }
-  .preview-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-  }
-  .schematic-svg {
-    width: 100%;
-    max-width: 560px;
-  }
-  .schematic-svg text {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  }
-  .schematic-svg .dim-line {
-    stroke: #4a9eff;
-    stroke-width: 1;
-    fill: none;
-  }
-  .schematic-svg .dim-text {
-    fill: #4a9eff;
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .schematic-svg .dim-label {
-    fill: #8888a0;
-    font-size: 10px;
-  }
-  .schematic-svg .part-base {
-    fill: #2a3050;
-    stroke: #4a6090;
-    stroke-width: 1.5;
-  }
-  .schematic-svg .part-fin {
-    fill: #1e2540;
-    stroke: #3a5070;
-    stroke-width: 1;
-  }
-  .schematic-svg .part-sidefin {
-    fill: #252d48;
-    stroke: #4a5a80;
-    stroke-width: 1.2;
-  }
-  .schematic-svg .arrow-head {
-    fill: #4a9eff;
-  }
-  canvas#preview {
-    max-width: 100%;
-    max-height: 400px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-top: 16px;
-  }
-  .stat-card {
-    background: var(--input-bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-    text-align: center;
-  }
-  .stat-card .value {
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--accent);
-  }
-  .stat-card .label {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-  .actions {
-    margin-top: 16px;
-    display: flex;
-    gap: 10px;
-  }
-  .toast {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-size: 14px;
-    color: #fff;
-    z-index: 100;
-    opacity: 0;
-    transform: translateY(10px);
-    transition: all 0.3s;
-  }
-  .toast.show { opacity: 1; transform: translateY(0); }
-  .toast.success { background: #166534; }
-  .toast.error { background: #991b1b; }
-  .batch-section {
-    margin-top: 16px;
-  }
-  .batch-input {
-    width: 100%;
-    padding: 8px 10px;
-    background: var(--input-bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text);
-    font-size: 12px;
-    font-family: 'Consolas', monospace;
-    height: 80px;
-    resize: vertical;
-    outline: none;
-  }
-  .batch-input:focus { border-color: var(--accent); }
-  .hint {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 6px;
-    line-height: 1.5;
-  }
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .toggle-row label {
-    font-size: 12px;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .toggle-row input[type="checkbox"] {
-    accent-color: var(--accent);
-  }
+  footer{padding:0 22px 18px; font-size:11px; color:#93a1af; text-align:center}
 </style>
 </head>
 <body>
-<div class="container">
-  <h1><span class="icon">🔧</span>铝挤散热片 STL 生成器</h1>
-  <p class="subtitle">输入参数 → 生成 3D 模型 → 导出 STL 文件，直接导入 SolidWorks</p>
+<header>
+  <h1>散热底板 · 模型生成器</h1>
+  <p>输入参数直接下载 STEP / STL / DXF · 与 SolidWorks 宏同一套几何逻辑</p>
+</header>
 
-  <div class="layout">
-    <!-- Left: Parameters -->
-    <div class="panel">
-      <h2>参数设置（单位：mm）</h2>
-
-      <div class="param-row">
-        <div class="param-group">
-          <label>基底宽度 BaseWidth</label>
-          <input type="number" id="baseWidth" value="189" min="1" max="500" step="0.1">
-        </div>
-        <div class="param-group">
-          <label>基底厚度 BaseThickness</label>
-          <input type="number" id="baseThickness" value="7" min="0.5" max="50" step="0.1">
-        </div>
+<main>
+  <section class="panel">
+    <div class="panel-pad">
+      <h2>参数输入</h2>
+      <div class="fields">
+        <div class="field"><label><b>BaseDepth</b> 底板长度</label>
+          <div class="inputwrap"><input id="BD" type="number" step="0.1" value="189"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>BaseThickness</b> 底板厚度</label>
+          <div class="inputwrap"><input id="BT" type="number" step="0.1" value="7"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>Width</b> 总宽</label>
+          <div class="inputwrap"><input id="W" type="number" step="0.1" value="185"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>FinHeight</b> 齿高</label>
+          <div class="inputwrap"><input id="FH" type="number" step="0.1" value="27"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>FinThickness</b> 齿底厚</label>
+          <div class="inputwrap"><input id="FT" type="number" step="0.05" value="1.2"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>FinGap</b> 齿脚净距</label>
+          <div class="inputwrap"><input id="FG" type="number" step="0.05" value="2.5"><span class="unit">mm</span></div></div>
+        <div class="field"><label><b>DraftAngle</b> 拔模角</label>
+          <div class="inputwrap"><input id="DA" type="number" step="0.01" value="89.5"><span class="unit">°</span></div></div>
+        <div class="field"><label>RWidth 起始值</label>
+          <div class="inputwrap"><input id="RW0" type="number" step="0.1" value="4"><span class="unit">mm</span></div></div>
       </div>
 
-      <div class="param-row" style="margin-top:10px;">
-        <div class="param-group">
-          <label>总长度 Length</label>
-          <input type="number" id="length" value="220" min="1" max="1000" step="0.1">
-        </div>
-        <div class="param-group">
-          <label>散热片高度 FinHeight</label>
-          <input type="number" id="finHeight" value="27" min="1" max="100" step="0.1">
-        </div>
+      <h2 style="margin-top:16px">计算结果</h2>
+      <div class="results">
+        <div class="kv"><span>FinCount 齿数</span><strong id="oN">–<small> 齿</small></strong></div>
+        <div class="kv"><span>RWidth 实际</span><strong id="oRW">–<small> mm</small></strong></div>
+        <div class="kv"><span>FWidth 端部封条</span><strong id="oFW">–<small> mm</small></strong></div>
+        <div class="kv"><span>齿距 FinThickness+FinGap</span><strong id="oP">–<small> mm</small></strong></div>
+        <div class="kv"><span>齿顶宽</span><strong id="oTW">–<small> mm</small></strong></div>
+        <div class="kv"><span>估算体积</span><strong id="oV">–<small> cm³</small></strong></div>
       </div>
 
-      <div class="param-row" style="margin-top:10px;">
-        <div class="param-group">
-          <label>散热片厚度 FinThickness</label>
-          <input type="number" id="finThickness" value="1.2" min="0.1" max="10" step="0.1">
-        </div>
-        <div class="param-group">
-          <label>散热片间距 FinGap</label>
-          <input type="number" id="finGap" value="3.5" min="0.5" max="50" step="0.1">
-        </div>
+      <div class="warn" id="warnBox"></div>
+
+      <div class="actions">
+        <button class="primary" id="dlStep">下载 STEP（实体）</button>
+        <button id="dlStl">下载 STL</button>
+        <button id="dlDxf">下载 DXF</button>
+        <button class="small" id="reset">恢复默认</button>
       </div>
 
-      <div class="param-row" style="margin-top:10px;">
-        <div class="param-group">
-          <label>鳍片数量（自动计算）</label>
-          <input type="number" id="finCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;">
-        </div>
-        <div class="param-group">
-          <label>倾角 DraftAngle (°)</label>
-          <input type="number" id="draftAngle" value="0" min="0" max="15" step="0.5">
-        </div>
-      </div>
-
-      <hr class="section-divider">
-
-      <div class="toggle-row">
-        <input type="checkbox" id="backFins" checked>
-        <label for="backFins">背面鳍片（Back Fins）</label>
-      </div>
-
-      <div class="param-row">
-        <div class="param-group">
-          <label>背鳍厚度 BackFinThickness</label>
-          <input type="number" id="backFinThickness" value="4" min="0.5" max="20" step="0.1">
-        </div>
-        <div class="param-group">
-          <label>背鳍数量（自动）</label>
-          <input type="number" id="backFinCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;" readonly>
-        </div>
-      </div>
-
-      <hr class="section-divider">
-
-      <div class="toggle-row">
-        <input type="checkbox" id="frontFins">
-        <label for="frontFins">前面鳍片（Front Fins）</label>
-      </div>
-
-      <div class="param-row">
-        <div class="param-group">
-          <label>前鳍厚度 FrontFinThickness</label>
-          <input type="number" id="frontFinThickness" value="4" min="0.5" max="20" step="0.1">
-        </div>
-        <div class="param-group">
-          <label>前鳍数量（自动）</label>
-          <input type="number" id="frontFinCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;" readonly>
-        </div>
-      </div>
-
-      <hr class="section-divider">
-
-      <button class="btn btn-primary" id="btnGenerate" onclick="generate()">
-        ⚡ 生成模型
-      </button>
-
-      <div class="batch-section">
-        <h2 style="margin-top:16px;">批量生成</h2>
-        <textarea class="batch-input" id="batchInput" placeholder="每行一组参数，格式：
-BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap
-189,7,220,27,1.2,3.5
-150,5,200,20,1.0,3.0
-100,4,180,15,0.8,2.5"></textarea>
-        <p class="hint">格式：BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap<br>鳍片数量自动计算 = ⌊(BaseWidth+FinGap)/(FinThickness+FinGap)⌋<br>导出为 ZIP 包含所有 STL</p>
-        <button class="btn btn-secondary" style="margin-top:8px; width:100%; justify-content:center;" onclick="generateBatch()">
-          📦 批量生成并导出 ZIP
-        </button>
-      </div>
+      <p class="note">
+        端部剩余宽度 FWidth = BaseDepth − (RWidth + FinGap + 齿距 × FinCount)；不足 2 mm 时自动缩小 RWidth，令 FWidth = 2 mm。
+        齿截面按 DraftAngle 向内收 <span id="offTip">0.236</span> mm。
+        <br><b>STEP</b>：真实平面实体（52 个闭合实体，SolidWorks 直接打开即可测体积 / 做特征）。
+        <b>STL</b>：三角网格，给打印与渲染。
+        <b>DXF</b>：X-Y 截面轮廓，可在 SolidWorks 里"插入 → DXF/DWG"进草图再拉伸 Width。
+      </p>
     </div>
+  </section>
 
-    <!-- Right: Preview -->
-    <div class="panel">
-      <h2>3D 预览</h2>
-      <div class="preview-area" id="previewArea">
-        <div class="preview-placeholder" id="schematicView">
-          <svg class="schematic-svg" viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg">
-            <!-- Title -->
-            <text x="280" y="20" text-anchor="middle" fill="#8888a0" font-size="13" font-weight="600">散热片结构示意图</text>
-            <text x="280" y="35" text-anchor="middle" fill="#555570" font-size="10">侧视图（截面）</text>
+  <section class="panel stage">
+    <canvas id="cv"></canvas>
+    <div class="badge" id="badge">–</div>
+    <div class="hint">拖动旋转 · 滚轮缩放</div>
+  </section>
+</main>
 
-            <!-- === Complete heat sink profile as one path (cross-section) === -->
-            <!--
-              Cross-section outline (single closed path):
-              Start at bottom-left of side fin, go around the entire profile.
-              
-              Layout (all in SVG coords, y-down):
-              - Side fins: x=50..68 (left), x=492..510 (right), y=130..240
-              - Base: x=68..492, y=200..240
-              - Main fins: 7 fins, each 14px wide, from y=100 to y=200
-                fin centers at: 120, 172, 224, 276, 328, 380, 432
-                fin left edges: 113, 165, 217, 269, 321, 373, 425
-                fin right edges: 127, 179, 231, 283, 335, 387, 439
-            -->
-
-            <!-- Left side fin (flush with base) -->
-            <rect x="50" y="130" width="18" height="110" class="part-sidefin"/>
-            <!-- Right side fin (flush with base) -->
-            <rect x="492" y="130" width="18" height="110" class="part-sidefin"/>
-
-            <!-- Base plate -->
-            <rect x="68" y="200" width="424" height="40" class="part-base"/>
-
-            <!-- Main fins on top of base -->
-            <rect x="113" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="165" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="217" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="269" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="321" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="373" y="100" width="14" height="100" class="part-fin"/>
-            <rect x="425" y="100" width="14" height="100" class="part-fin"/>
-
-            <!-- === Dimension lines === -->
-
-            <!-- FinHeight: vertical, left of first fin -->
-            <line x1="100" y1="100" x2="100" y2="200" class="dim-line"/>
-            <line x1="95" y1="100" x2="105" y2="100" class="dim-line"/>
-            <line x1="95" y1="200" x2="105" y2="200" class="dim-line"/>
-            <polygon points="100,100 97,106 103,106" class="arrow-head"/>
-            <polygon points="100,200 97,194 103,194" class="arrow-head"/>
-            <text x="93" y="148" text-anchor="end" class="dim-text">27</text>
-            <text x="93" y="161" text-anchor="end" class="dim-label">FinHeight</text>
-
-            <!-- BaseThickness: vertical, right side of base -->
-            <line x1="520" y1="200" x2="520" y2="240" class="dim-line"/>
-            <line x1="515" y1="200" x2="525" y2="200" class="dim-line"/>
-            <line x1="515" y1="240" x2="525" y2="240" class="dim-line"/>
-            <polygon points="520,200 517,206 523,206" class="arrow-head"/>
-            <polygon points="520,240 517,234 523,234" class="arrow-head"/>
-            <text x="530" y="218" class="dim-text">7</text>
-            <text x="530" y="231" class="dim-label">BaseThk</text>
-
-            <!-- BaseWidth: horizontal, below base (from left side fin inner to right side fin inner) -->
-            <line x1="68" y1="268" x2="492" y2="268" class="dim-line"/>
-            <line x1="68" y1="242" x2="68" y2="273" class="dim-line"/>
-            <line x1="492" y1="242" x2="492" y2="273" class="dim-line"/>
-            <polygon points="68,268 74,265 74,271" class="arrow-head"/>
-            <polygon points="492,268 486,265 486,271" class="arrow-head"/>
-            <text x="280" y="285" text-anchor="middle" class="dim-text">189</text>
-            <text x="280" y="298" text-anchor="middle" class="dim-label">BaseWidth</text>
-
-            <!-- FinThickness: on second fin (more room) -->
-            <line x1="165" y1="88" x2="179" y2="88" class="dim-line"/>
-            <line x1="165" y1="98" x2="165" y2="93" class="dim-line"/>
-            <line x1="179" y1="98" x2="179" y2="93" class="dim-line"/>
-            <polygon points="165,88 171,85 171,91" class="arrow-head"/>
-            <polygon points="179,88 173,85 173,91" class="arrow-head"/>
-            <text x="186" y="85" class="dim-text">1.2</text>
-            <text x="186" y="98" class="dim-label">FinThk</text>
-
-            <!-- FinGap: between fin 2 and fin 3 -->
-            <line x1="179" y1="72" x2="217" y2="72" class="dim-line"/>
-            <line x1="179" y1="82" x2="179" y2="77" class="dim-line"/>
-            <line x1="217" y1="82" x2="217" y2="77" class="dim-line"/>
-            <polygon points="179,72 185,69 185,75" class="arrow-head"/>
-            <polygon points="217,72 211,69 211,75" class="arrow-head"/>
-            <text x="198" y="64" text-anchor="middle" class="dim-text">3.5</text>
-            <text x="198" y="56" text-anchor="middle" class="dim-label">FinGap</text>
-
-            <!-- FinCount: bracket spanning all main fins -->
-            <line x1="113" y1="45" x2="439" y2="45" class="dim-line" stroke-dasharray="4,3"/>
-            <line x1="113" y1="50" x2="113" y2="40" class="dim-line"/>
-            <line x1="439" y1="50" x2="439" y2="40" class="dim-line"/>
-            <text x="276" y="38" text-anchor="middle" class="dim-text">51 片</text>
-            <text x="276" y="52" text-anchor="middle" class="dim-label">鳍片数量（自动）</text>
-
-            <!-- BackFinThickness: horizontal, above left side fin -->
-            <line x1="50" y1="120" x2="68" y2="120" class="dim-line"/>
-            <line x1="50" y1="128" x2="50" y2="125" class="dim-line"/>
-            <line x1="68" y1="128" x2="68" y2="125" class="dim-line"/>
-            <polygon points="50,120 56,117 56,123" class="arrow-head"/>
-            <polygon points="68,120 62,117 62,123" class="arrow-head"/>
-            <text x="22" y="117" class="dim-text">4</text>
-            <text x="22" y="130" class="dim-label">背鳍厚</text>
-
-            <!-- Length annotation -->
-            <line x1="50" y1="320" x2="510" y2="320" class="dim-line" stroke-dasharray="4,3"/>
-            <polygon points="50,320 58,316 58,324" class="arrow-head"/>
-            <polygon points="510,320 502,316 502,324" class="arrow-head"/>
-            <text x="280" y="338" text-anchor="middle" class="dim-text">220</text>
-            <text x="280" y="352" text-anchor="middle" class="dim-label">Length（沿挤出方向）</text>
-
-            <!-- Draft angle annotation (right side, on last fin) -->
-            <line x1="439" y1="100" x2="452" y2="118" class="dim-line" stroke-dasharray="3,2"/>
-            <path d="M 439,100 A 18,18 0 0,1 439,118" class="dim-line" fill="none" stroke-dasharray="3,2"/>
-            <text x="458" y="108" class="dim-label">DraftAngle</text>
-            <text x="458" y="121" class="dim-label">（倾角，默认0°）</text>
-
-            <!-- Legend -->
-            <rect x="60" y="375" width="14" height="10" class="part-base"/>
-            <text x="80" y="384" fill="#8888a0" font-size="10">基底 (Base)</text>
-            <rect x="160" y="375" width="14" height="10" class="part-fin"/>
-            <text x="180" y="384" fill="#8888a0" font-size="10">鳍片 (Fin)</text>
-            <rect x="260" y="375" width="14" height="10" class="part-sidefin"/>
-            <text x="280" y="384" fill="#8888a0" font-size="10">背面鳍片 (Back Fin)</text>
-            <rect x="400" y="375" width="14" height="10" class="part-sidefin"/>
-            <text x="420" y="384" fill="#8888a0" font-size="10">前面鳍片 (Front Fin)</text>
-          </svg>
-          <p style="color:#555570; font-size:11px; margin-top:12px; text-align:center;">
-            输入左侧参数 → 点击「生成模型」→ 3D 预览 → 导出 STL
-          </p>
-        </div>
-      </div>
-      <div class="stats" id="stats" style="display:none;">
-        <div class="stat-card">
-          <div class="value" id="statFinCount">-</div>
-          <div class="label">散热片数量</div>
-        </div>
-        <div class="stat-card">
-          <div class="value" id="statTotalHeight">-</div>
-          <div class="label">总高度 (mm)</div>
-        </div>
-        <div class="stat-card">
-          <div class="value" id="statVolume">-</div>
-          <div class="label">体积 (cm³)</div>
-        </div>
-      </div>
-      <div class="actions" id="actions" style="display:none;">
-        <button class="btn btn-primary" style="width:auto;" onclick="exportSTL()">
-          💾 导出 STL
-        </button>
-        <button class="btn btn-secondary" onclick="showSchematic()">
-          📋 示意图
-        </button>
-        <button class="btn btn-secondary" onclick="resetView()">
-          🔄 重置视角
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
+<footer>基板 + 左立板 + 等腰梯形齿阵 + 右端封条 · 与宏参数一一对应</footer>
 
 <script>
-// ── 3D rendering (raw WebGL, no external libs) ──
-let gl, canvas, program, vBuffer, iBuffer;
-let currentMesh = null;
-let cameraAngleX = 0.4, cameraAngleY = 0.7, cameraDist = 300;
-let isDragging = false, lastMX = 0, lastMY = 0;
+(function(){
+"use strict";
 
-function initGL() {
-  canvas = document.createElement('canvas');
-  canvas.id = 'preview';
-  canvas.width = 600;
-  canvas.height = 400;
-  const area = document.getElementById('previewArea');
-  // Hide schematic, show canvas
-  const schematic = document.getElementById('schematicView');
-  if (schematic) schematic.style.display = 'none';
-  area.appendChild(canvas);
-  gl = canvas.getContext('webgl', { antialias: true });
-  if (!gl) { showToast('WebGL not supported', 'error'); return false; }
+var DEF = {BD:189, BT:7, W:185, FH:27, FT:1.2, FG:2.5, DA:89.5, RW0:4};
 
-  const vsSource = `
-    attribute vec3 aPos;
-    attribute vec3 aNorm;
-    uniform mat4 uMVP;
-    uniform mat4 uModel;
-    varying vec3 vNorm;
-    varying vec3 vPos;
-    void main() {
-      vNorm = mat3(uModel) * aNorm;
-      vPos = (uModel * vec4(aPos,1.0)).xyz;
-      gl_Position = uMVP * vec4(aPos, 1.0);
-    }
-  `;
-  const fsSource = `
-    precision mediump float;
-    varying vec3 vNorm;
-    varying vec3 vPos;
-    void main() {
-      vec3 n = normalize(vNorm);
-      vec3 lightDir = normalize(vec3(0.5, 0.8, 0.6));
-      float diff = max(dot(n, lightDir), 0.0);
-      float ambient = 0.35;
-      vec3 color = vec3(0.75, 0.78, 0.82);
-      vec3 final = color * (ambient + diff * 0.65);
-      // Edge highlight
-      float edge = 1.0 - abs(dot(n, vec3(0.0,0.0,1.0)));
-      final += vec3(0.05) * pow(edge, 8.0);
-      gl_FragColor = vec4(final, 1.0);
-    }
-  `;
+/* ---------- 参数与派生量（与 SolidWorks 宏一致） ---------- */
+function compute(){
+  var BD = num('BD'), BT = num('BT'), W = num('W'), FH = num('FH');
+  var FT = num('FT'), FG = num('FG'), DA = num('DA'), RW = num('RW0');
+  var warn = [];
+  if (BD <= 0 || BT <= 0 || W <= 0) warn.push('底板长度 / 厚度 / 总宽必须为正值。');
+  if (FH <= 0 || FT <= 0 || FG <= 0) warn.push('齿高 / 齿底厚 / 齿脚净距必须为正值。');
+  if (!(DA > 45 && DA < 90)) warn.push('DraftAngle 必须在 45° ~ 90° 之间（不含端点）。');
+  if (RW <= 0) warn.push('RWidth 起始值必须为正值。');
 
-  function makeShader(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.error(gl.getShaderInfoLog(s));
-      return null;
-    }
-    return s;
+  var off = FH / Math.tan(DA * Math.PI / 180);   // 单侧内收量
+  var pitch = FT + FG;
+  var N = Math.floor((BD - RW - FG) / pitch + 1e-7);
+  if (!isFinite(N) || N < 1) N = 1;
+  var FW = BD - (RW + FG + pitch * N);
+  var shrunk = false;
+  if (FW < 2){
+    RW = RW - (2 - FW);
+    if (RW < 0.2) RW = 0.2;
+    N = Math.floor((BD - RW - FG) / pitch + 1e-7);
+    if (!isFinite(N) || N < 1) N = 1;
+    FW = BD - (RW + FG + pitch * N);
+    shrunk = true;
   }
-  const vs = makeShader(gl.VERTEX_SHADER, vsSource);
-  const fs = makeShader(gl.FRAGMENT_SHADER, fsSource);
-  if (!vs || !fs) return false;
+  if (FW < 0) warn.push('参数过紧：端部封条宽度为负，请加大 BaseDepth 或减小齿距。');
 
-  program = gl.createProgram();
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error(gl.getProgramInfoLog(program));
-    return false;
-  }
-  gl.useProgram(program);
+  var topW = FT - 2 * off;                        // 齿顶宽
+  if (topW < 0.3) warn.push('齿顶宽仅 ' + topW.toFixed(3) + ' mm，DraftAngle 过大或齿底厚过小。');
 
-  vBuffer = gl.createBuffer();
-  iBuffer = gl.createBuffer();
-  gl.enable(gl.DEPTH_TEST);
-  gl.clearColor(0.059, 0.067, 0.094, 1.0);
-
-  canvas.addEventListener('mousedown', e => {
-    isDragging = true;
-    lastMX = e.clientX; lastMY = e.clientY;
-  });
-  window.addEventListener('mousemove', e => {
-    if (!isDragging) return;
-    const dx = e.clientX - lastMX;
-    const dy = e.clientY - lastMY;
-    cameraAngleY += dx * 0.01;
-    cameraAngleX += dy * 0.01;
-    cameraAngleX = Math.max(-Math.PI*0.9, Math.min(Math.PI*0.9, cameraAngleX));
-    lastMX = e.clientX; lastMY = e.clientY;
-    if (currentMesh) draw();
-  });
-  window.addEventListener('mouseup', () => isDragging = false);
-  canvas.addEventListener('wheel', e => {
-    e.preventDefault();
-    cameraDist *= (1 + e.deltaY * 0.001);
-    cameraDist = Math.max(50, Math.min(1000, cameraDist));
-    if (currentMesh) draw();
-  }, { passive: false });
-
-  return true;
-}
-
-// ── Box mesh generation ──
-function makeBox(x, y, z, w, h, d) {
-  // returns { verts: Float32Array, indices: Uint16Array }
-  const hw = w/2, hh = h/2, hd = d/2;
-  const cx = x, cy = y, cz = z;
-  const corners = [
-    [cx-hw, cy-hh, cz-hd], [cx+hw, cy-hh, cz-hd],
-    [cx+hw, cy+hh, cz-hd], [cx-hw, cy+hh, cz-hd],
-    [cx-hw, cy-hh, cz+hd], [cx+hw, cy-hh, cz+hd],
-    [cx+hw, cy+hh, cz+hd], [cx-hw, cy+hh, cz+hd],
-  ];
-  const faces = [
-    // each face: [i0,i1,i2,i3, normal]
-    [0,1,2,3, [0,0,-1]],  // back
-    [5,4,7,6, [0,0, 1]],  // front
-    [4,0,3,7, [-1,0,0]],  // left
-    [1,5,6,2, [1,0,0]],   // right
-    [3,2,6,7, [0,1,0]],   // top
-    [4,5,1,0, [0,-1,0]],  // bottom
-  ];
-  const verts = [];
-  const indices = [];
-  let vi = 0;
-  for (const [i0,i1,i2,i3, n] of faces) {
-    const v0 = corners[i0], v1 = corners[i1], v2 = corners[i2], v3 = corners[i3];
-    // two triangles: v0,v1,v2 and v0,v2,v3
-    verts.push(...v0, ...n, ...v1, ...n, ...v2, ...n, ...v0, ...n, ...v2, ...n, ...v3, ...n);
-    indices.push(vi, vi+1, vi+2, vi, vi+2, vi+3);
-    vi += 4;
-  }
-  return { verts: new Float32Array(verts), indices: new Uint16Array(indices) };
-}
-
-// ── Build heat sink mesh ──
-function buildHeatSink(params) {
-  const {
-    baseWidth: BW, baseThickness: BT, length: L,
-    finHeight: FH, finThickness: FT, finGap: FG, finCount: FC,
-    draftAngle: DA,
-    backFins: BF, backFinThickness: BFT, backFinCount: BFC,
-    frontFins: FF, frontFinThickness: FFT, frontFinCount: FFC
-  } = params;
-
-  const allVerts = [];
-  const allIndices = [];
-  let offset = 0;
-
-  function addBox(x, y, z, w, h, d) {
-    const box = makeBox(x, y, z, w, h, d);
-    for (let i = 0; i < box.indices.length; i++) {
-      allIndices.push(box.indices[i] + offset);
-    }
-    allVerts.push(...Array.from(box.verts));
-    offset += box.indices.length * 2; // 2 verts per index
-  }
-
-  const halfL = L / 2;
-  const halfBW = BW / 2;
-
-  // Base plate: center at origin, sits at y=0..BT
-  addBox(0, BT/2, 0, BW, BT, L);
-
-  // Main fins: vertical fins on top of base (front face, z = +L/2 side)
-  const pitch = FT + FG;
-  const totalFinWidth = FC * FT + (FC - 1) * FG;
-  const finStartX = -totalFinWidth / 2 + FT / 2;
-
-  for (let i = 0; i < FC; i++) {
-    const fx = finStartX + i * pitch;
-    addBox(fx, BT + FH/2, 0, FT, FH, L);
-  }
-
-  // Back fins: vertical fin array on the back face (z = -L/2 side), same style as main fins
-  if (BF) {
-    const backZ = -L / 2 - BFT / 2; // just behind the base back face
-    const bfc = Math.max(1, Math.floor((BW + FG) / (FT + FG))); // reuse main fin pitch
-    const bfWidth = bfc * FT + (bfc - 1) * FG;
-    const bfStartX = -bfWidth / 2 + FT / 2;
-    for (let i = 0; i < bfc; i++) {
-      const fx = bfStartX + i * pitch;
-      addBox(fx, BT + FH/2, backZ, FT, FH, BFT);
-    }
-  }
-
-  // Front fins: vertical fin array on the front face (z = +L/2 side)
-  if (FF) {
-    const frontZ = L / 2 + FFT / 2; // just in front of the base front face
-    const ffc = Math.max(1, Math.floor((BW + FG) / (FT + FG)));
-    const ffWidth = ffc * FT + (ffc - 1) * FG;
-    const ffStartX = -ffWidth / 2 + FT / 2;
-    for (let i = 0; i < ffc; i++) {
-      const fx = ffStartX + i * pitch;
-      addBox(fx, BT + FH/2, frontZ, FT, FH, FFT);
-    }
-  }
+  var volFins = 0.5 * (FT + topW) * FH * W * N;
+  var volBase = BD * BT * W;
+  var volPlate = Math.max(RW,0) * FH * W;
+  var volRib = Math.max(FW,0) * FH * W;
 
   return {
-    verts: new Float32Array(allVerts),
-    indices: new Uint32Array(allIndices)
+    BD:BD, BT:BT, W:W, FH:FH, FT:FT, FG:FG, DA:DA,
+    RW:RW, off:off, pitch:pitch, N:N, FW:FW, topW:topW, shrunk:shrunk,
+    vol:(volFins + volBase + volPlate + volRib),
+    warn:warn
   };
 }
+function num(id){ var v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
 
-// ── Matrix math ──
-function mat4Perspective(fov, aspect, near, far) {
-  const f = 1 / Math.tan(fov / 2);
-  const nf = 1 / (near - far);
-  const m = new Float32Array(16);
-  m[0] = f / aspect;
-  m[5] = f;
-  m[10] = (far + near) * nf;
-  m[11] = -1;
-  m[14] = 2 * far * near * nf;
-  return m;
+/* ---------- 实体定义：截面多边形 + 沿 Z 拉伸 ---------- */
+function sections(P){
+  var list = [];
+  list.push({poly:[[0,0],[P.BD,0],[P.BD,P.BT],[0,P.BT]], z0:0, z1:P.W});                       // 基板
+  list.push({poly:[[0,P.BT],[P.RW,P.BT],[P.RW,P.BT+P.FH],[0,P.BT+P.FH]], z0:0, z1:P.W});       // 左立板
+  var x1 = P.RW + P.FG;
+  for (var i = 0; i < P.N; i++){
+    var x = x1 + i * P.pitch;
+    list.push({poly:[[x,P.BT],[x+P.FT,P.BT],[x+P.FT-P.off,P.BT+P.FH],[x+P.off,P.BT+P.FH]], z0:0, z1:P.W});
+  }
+  list.push({poly:[[P.BD-P.FW,P.BT],[P.BD,P.BT],[P.BD,P.BT+P.FH],[P.BD-P.FW,P.BT+P.FH]], z0:0, z1:P.W}); // 右端封条
+  return list;
 }
 
-function mat4LookAt(eye, center, up) {
-  const z = [eye[0]-center[0], eye[1]-center[1], eye[2]-center[2]];
-  let len = Math.sqrt(z[0]**2+z[1]**2+z[2]**2);
-  z[0]/=len; z[1]/=len; z[2]/=len;
-  const x = [up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]];
-  len = Math.sqrt(x[0]**2+x[1]**2+x[2]**2);
-  x[0]/=len; x[1]/=len; x[2]/=len;
-  const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
-  const m = new Float32Array(16);
-  m[0]=x[0]; m[1]=y[0]; m[2]=z[0]; m[3]=0;
-  m[4]=x[1]; m[5]=y[1]; m[6]=z[1]; m[7]=0;
-  m[8]=x[2]; m[9]=y[2]; m[10]=z[2]; m[11]=0;
-  m[12]=-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]);
-  m[13]=-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]);
-  m[14]=-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]);
-  m[15]=1;
-  return m;
+// 单个棱柱 -> 面（四边形多边形），面法向稍后统一朝外
+function prismFaces(poly, z0, z1){
+  var faces = [], i, a, b;
+  faces.push(poly.map(function(p){ return [p[0], p[1], z0]; }).reverse());
+  faces.push(poly.map(function(p){ return [p[0], p[1], z1]; }));
+  for (i = 0; i < poly.length; i++){
+    a = poly[i]; b = poly[(i + 1) % poly.length];
+    faces.push([[a[0],a[1],z0], [b[0],b[1],z0], [b[0],b[1],z1], [a[0],a[1],z1]]);
+  }
+  return faces;
+}
+function buildSolids(P){
+  return sections(P).map(function(s){ return prismFaces(s.poly, s.z0, s.z1); });
 }
 
-function mat4Multiply(a, b) {
-  const r = new Float32Array(16);
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 4; j++) {
-      let s = 0;
-      for (let k = 0; k < 4; k++)
-        s += a[k*4+j] * b[i*4+k];
-      r[i*4+j] = s;
+/* ---------- 三角面（STL 预览） ---------- */
+function prism(poly, z0, z1, out){
+  var n = poly.length, i, a, b;
+  for (i = 0; i < n; i++){
+    a = poly[i]; b = poly[(i + 1) % n];
+    pushQuad(out, [a[0],a[1],z0], [b[0],b[1],z0], [b[0],b[1],z1], [a[0],a[1],z1]);
+  }
+  for (i = 1; i < n - 1; i++){
+    pushTri(out, [poly[0][0],poly[0][1],z0], [poly[i][0],poly[i][1],z0], [poly[i+1][0],poly[i+1][1],z0]);
+    pushTri(out, [poly[0][0],poly[0][1],z1], [poly[i+1][0],poly[i+1][1],z1], [poly[i][0],poly[i][1],z1]);
+  }
+}
+function pushQuad(out, p0, p1, p2, p3){ pushTri(out, p0, p1, p2); pushTri(out, p0, p2, p3); }
+function pushTri(out, p0, p1, p2){ out.push([p0, p1, p2]); }
+
+function buildMesh(P){
+  var tris = [], group = 0, groupOf = [];
+  function addSolid(poly, z0, z1){
+    var start = tris.length, k;
+    prism(poly, z0, z1, tris);
+    for (k = start; k < tris.length; k++) groupOf[k] = group;
+  }
+  sections(P).forEach(function(s){ addSolid(s.poly, s.z0, s.z1); group++; });
+
+  var solidIds = [], i, g, cent, t, nrm, mid, dot;
+  for (i = 0; i < tris.length; i++) if (solidIds.indexOf(groupOf[i]) < 0) solidIds.push(groupOf[i]);
+  for (var s = 0; s < solidIds.length; s++){
+    g = solidIds[s];
+    cent = [0,0,0]; var cnt = 0;
+    for (i = 0; i < tris.length; i++){
+      if (groupOf[i] !== g) continue;
+      t = tris[i];
+      for (var v = 0; v < 3; v++){ cent[0] += t[v][0]; cent[1] += t[v][1]; cent[2] += t[v][2]; cnt++; }
     }
-  return r;
-}
-
-function mat4Identity() {
-  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
-}
-
-// ── Draw ──
-function draw() {
-  if (!gl || !currentMesh) return;
-  const { verts, indices } = currentMesh;
-
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-  const aspect = canvas.width / canvas.height;
-  const proj = mat4Perspective(Math.PI/4, aspect, 1, 2000);
-
-  const ex = Math.sin(cameraAngleY) * Math.cos(cameraAngleX) * cameraDist;
-  const ey = Math.sin(cameraAngleX) * cameraDist + 20;
-  const ez = Math.cos(cameraAngleY) * Math.cos(cameraAngleX) * cameraDist;
-  const view = mat4LookAt([ex, ey, ez], [0, 15, 0], [0, 1, 0]);
-  const model = mat4Identity();
-  const mvp = mat4Multiply(proj, mat4Multiply(view, model));
-
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, 'uMVP'), false, mvp);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, 'uModel'), false, model);
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, vBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-  const posLoc = gl.getAttribLocation(program, 'aPos');
-  const normLoc = gl.getAttribLocation(program, 'aNorm');
-  gl.enableVertexAttribArray(posLoc);
-  gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 24, 0);
-  gl.enableVertexAttribArray(normLoc);
-  gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 24, 12);
-
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iBuffer);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-
-  // Need EXT_texture_buffer or ANGLE extension for 32-bit indices
-  const ext = gl.getExtension('OES_element_index_uint');
-  if (!ext) {
-    console.warn('OES_element_index_uint not supported, falling back to 16-bit');
-  }
-  const idxType = ext ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-  gl.drawElements(gl.TRIANGLES, indices.length, idxType, 0);
-}
-
-// ── STL Export (binary) ──
-function meshToBinarySTL(verts, indices) {
-  // Binary STL: 80-byte header, 4-byte triangle count, then per triangle:
-  // 12-byte normal, 36-byte vertices, 2-byte attribute
-  const triCount = indices.length / 3;
-  const buffer = new ArrayBuffer(84 + triCount * 50);
-  const dv = new DataView(buffer);
-
-  // header: zeros
-  for (let i = 0; i < 80; i++) dv.setUint8(i, 0);
-  dv.setUint32(80, triCount, true);
-
-  let off = 84;
-  for (let t = 0; t < triCount; t++) {
-    const i0 = indices[t*3] * 3;
-    const i1 = indices[t*3+1] * 3;
-    const i2 = indices[t*3+2] * 3;
-
-    const v0 = [verts[i0], verts[i0+1], verts[i0+2]];
-    const v1 = [verts[i1], verts[i1+1], verts[i1+2]];
-    const v2 = [verts[i2], verts[i2+1], verts[i2+2]];
-
-    // normal
-    const e1 = [v1[0]-v0[0], v1[1]-v0[1], v1[2]-v0[2]];
-    const e2 = [v2[0]-v0[0], v2[1]-v0[1], v2[2]-v0[2]];
-    let nx = e1[1]*e2[2]-e1[2]*e2[1];
-    let ny = e1[2]*e2[0]-e1[0]*e2[2];
-    let nz = e1[0]*e2[1]-e1[1]*e2[0];
-    const nl = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;
-    nx/=nl; ny/=nl; nz/=nl;
-
-    dv.setFloat32(off, nx, true); off += 4;
-    dv.setFloat32(off, ny, true); off += 4;
-    dv.setFloat32(off, nz, true); off += 4;
-
-    for (const v of [v0, v1, v2]) {
-      dv.setFloat32(off, v[0], true); off += 4;
-      dv.setFloat32(off, v[1], true); off += 4;
-      dv.setFloat32(off, v[2], true); off += 4;
+    cent[0] /= cnt; cent[1] /= cnt; cent[2] /= cnt;
+    for (i = 0; i < tris.length; i++){
+      if (groupOf[i] !== g) continue;
+      t = tris[i];
+      nrm = normal(t);
+      mid = [(t[0][0]+t[1][0]+t[2][0])/3 - cent[0],
+             (t[0][1]+t[1][1]+t[2][1])/3 - cent[1],
+             (t[0][2]+t[1][2]+t[2][2])/3 - cent[2]];
+      dot = nrm[0]*mid[0] + nrm[1]*mid[1] + nrm[2]*mid[2];
+      if (dot < 0){ tris[i] = [t[0], t[2], t[1]]; }
     }
-    dv.setUint16(off, 0, true); off += 2;
   }
-  return buffer;
+  return tris;
+}
+function normal(t){
+  var u = [t[1][0]-t[0][0], t[1][1]-t[0][1], t[1][2]-t[0][2]];
+  var v = [t[2][0]-t[0][0], t[2][1]-t[0][1], t[2][2]-t[0][2]];
+  var n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+  var L = Math.hypot(n[0], n[1], n[2]) || 1;
+  return [n[0]/L, n[1]/L, n[2]/L];
 }
 
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-// ── ZIP export (simple, no compression) ──
-function createZip(files) {
-  // files: [{name, data(Uint8Array)}]
-  const crcTable = new Int32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++)
-      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-    crcTable[n] = c;
+/* ---------- 二进制 STL ---------- */
+function makeSTL(tris){
+  var buf = new ArrayBuffer(84 + tris.length * 50);
+  var dv = new DataView(buf);
+  var enc = new TextEncoder();
+  var hdr = enc.encode('Heatsink STL - generated by web generator');
+  new Uint8Array(buf, 0, hdr.length).set(hdr);
+  dv.setUint32(80, tris.length, true);
+  var o = 84, n, i, v;
+  for (i = 0; i < tris.length; i++){
+    n = normal(tris[i]);
+    dv.setFloat32(o, n[0], true); dv.setFloat32(o+4, n[1], true); dv.setFloat32(o+8, n[2], true);
+    o += 12;
+    for (v = 0; v < 3; v++){
+      dv.setFloat32(o,    tris[i][v][0], true);
+      dv.setFloat32(o+4,  tris[i][v][1], true);
+      dv.setFloat32(o+8,  tris[i][v][2], true);
+      o += 12;
+    }
+    dv.setUint16(o, 0, true); o += 2;
   }
-  function crc32(data) {
-    let c = 0xFFFFFFFF;
-    for (let i = 0; i < data.length; i++)
-      c = crcTable[(c ^ data[i]) & 0xFF] ^ (c >>> 8);
-    return (c ^ 0xFFFFFFFF) | 0;
+  return buf;
+}
+
+/* ---------- STEP（平面 B-rep，AP214，单位 mm） ---------- */
+function makeSTEP(solids){
+  var id = 0, lines = [];
+  function ent(s){ var n = ++id; lines.push('#' + n + ' = ' + s + ';'); return n; }
+  function fmt(v){
+    var s = Math.round(v * 1e6) / 1e6;
+    if (Math.abs(s) < 1e-9) return '0.';
+    var t = s.toFixed(6).replace(/0+$/, '');
+    if (t.charAt(t.length-1) === '.') return t;
+    return t;
+  }
+  function ptS(p){ return '(' + p.map(fmt).join(',') + ')'; }
+  function key(p){ return p.map(function(v){ return Math.round(v * 1e6); }).join(','); }
+
+  var vmap = {}, emap = {}, verts = [];
+  function vertex(p){
+    var k = key(p);
+    if (vmap[k]) return vmap[k];
+    var cp = ent("CARTESIAN_POINT(''," + ptS(p) + ')');
+    var v = {id: ent("VERTEX_POINT('',#" + cp + ')'), cp: cp, p: p, k: k};
+    vmap[k] = v; verts.push(v);
+    return v;
+  }
+  function edge(pa, pb){
+    var ka = key(pa), kb = key(pb);
+    var ek = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+    if (emap[ek]) return emap[ek];
+    var A = vertex(ka < kb ? pa : pb), B = vertex(ka < kb ? pb : pa);
+    var d = [B.p[0]-A.p[0], B.p[1]-A.p[1], B.p[2]-A.p[2]];
+    var L = Math.hypot(d[0], d[1], d[2]) || 1;
+    var dir = ent("DIRECTION('',(" + [d[0]/L, d[1]/L, d[2]/L].map(fmt).join(',') + '))');
+    var vec = ent("VECTOR('',#" + dir + ',' + fmt(L) + ')');
+    var line = ent("LINE('',#" + A.cp + ',#' + vec + ')');
+    var e = {id: ent("EDGE_CURVE('',#" + A.id + ',#' + B.id + ',#' + line + ',.T.)'), A: A, B: B, k: ek};
+    emap[ek] = e;
+    return e;
   }
 
-  const parts = [];
-  const centralDir = [];
-  let offset = 0;
+  var shells = [];
+  solids.forEach(function(solid){
+    var faceIds = [];
+    var sc = [0,0,0,0];
+    solid.forEach(function(f){ f.forEach(function(p){ sc[0]+=p[0]; sc[1]+=p[1]; sc[2]+=p[2]; sc[3]++; }); });
+    var c = [sc[0]/sc[3], sc[1]/sc[3], sc[2]/sc[3]];
 
-  for (const f of files) {
-    const nameBytes = new TextEncoder().encode(f.name);
-    const crc = crc32(f.data);
-    const localHeader = new Uint8Array(30 + nameBytes.length);
-    const dv = new DataView(localHeader.buffer);
-    dv.setUint32(0, 0x04034b50, true);   // signature
-    dv.setUint16(4, 20, true);             // version
-    dv.setUint16(6, 0, true);              // flags
-    dv.setUint16(8, 0, true);              // compression: store
-    dv.setUint16(10, 0, true);             // time
-    dv.setUint16(12, 0, true);             // date
-    dv.setUint32(14, crc, true);
-    dv.setUint32(18, f.data.length, true);
-    dv.setUint32(22, f.data.length, true);
-    dv.setUint16(26, nameBytes.length, true);
-    dv.setUint16(28, 0, true);
-    localHeader.set(nameBytes, 30);
-    parts.push(localHeader, f.data);
+    solid.forEach(function(face){
+      var pts = face.slice();
+      var n = norm3(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+      var cen = [0,0,0];
+      pts.forEach(function(p){ cen[0]+=p[0]; cen[1]+=p[1]; cen[2]+=p[2]; });
+      cen = [cen[0]/pts.length, cen[1]/pts.length, cen[2]/pts.length];
+      if (dot(n, sub(cen, c)) < 0){ pts.reverse(); n = [-n[0], -n[1], -n[2]]; }
 
-    const cd = new Uint8Array(46 + nameBytes.length);
-    const cdv = new DataView(cd.buffer);
-    cdv.setUint32(0, 0x02014b50, true);
-    cdv.setUint16(4, 20, true);
-    cdv.setUint16(6, 20, true);
-    cdv.setUint16(8, 0, true);
-    cdv.setUint16(10, 0, true);
-    cdv.setUint16(12, 0, true);
-    cdv.setUint16(14, 0, true);
-    cdv.setUint32(16, crc, true);
-    cdv.setUint32(20, f.data.length, true);
-    cdv.setUint32(24, f.data.length, true);
-    cdv.setUint16(28, nameBytes.length, true);
-    cdv.setUint32(42, offset, true);
-    cd.set(nameBytes, 46);
-    centralDir.push(cd);
+      var oes = [], i, a, b, e, same;
+      for (i = 0; i < pts.length; i++){
+        a = pts[i]; b = pts[(i + 1) % pts.length];
+        e = edge(a, b);
+        same = (e.A.k === key(a));
+        oes.push(ent("ORIENTED_EDGE('',*,*,#" + e.id + ',' + (same ? '.T.' : '.F.') + ')'));
+      }
+      var loop = ent("EDGE_LOOP('',(" + oes.map(function(x){ return '#' + x; }).join(',') + '))');
+      var bound = ent("FACE_OUTER_BOUND('',#" + loop + ',.T.)');
 
-    offset += localHeader.length + f.data.length;
+      var cpO = ent("CARTESIAN_POINT(''," + ptS(pts[0]) + ')');
+      var dRef = ent("DIRECTION('',(" + norm3(sub(pts[1], pts[0])).map(fmt).join(',') + '))');
+      var dAx = ent("DIRECTION('',(" + n.map(fmt).join(',') + '))');
+      var ax = ent("AXIS2_PLACEMENT_3D('',#" + cpO + ',#' + dAx + ',#' + dRef + ')');
+      var plane = ent("PLANE('',#" + ax + ')');
+      faceIds.push(ent("ADVANCED_FACE('',(#" + bound + '),#' + plane + ',.T.)'));
+    });
+    shells.push(ent("CLOSED_SHELL('',(" + faceIds.map(function(x){ return '#' + x; }).join(',') + '))'));
+  });
+
+  var breps = shells.map(function(s){ return ent("MANIFOLD_SOLID_BREP('',#" + s + ')'); });
+  var lu = ent('(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))');
+  var pau = ent('(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))');
+  var sau = ent('(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())');
+  var unc = ent('UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-05),#' + lu + ",'distance_accuracy_value','confusion accuracy')");
+  var ctx = ent('(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#' + unc + ')) GLOBAL_UNIT_ASSIGNED_CONTEXT((#' + lu + ',#' + pau + ',#' + sau + ")) REPRESENTATION_CONTEXT('',''))");
+  var cp0 = ent("CARTESIAN_POINT('',(0.,0.,0.))");
+  var d1 = ent("DIRECTION('',(0.,0.,1.))");
+  var d2 = ent("DIRECTION('',(1.,0.,0.))");
+  var ax0 = ent("AXIS2_PLACEMENT_3D('',#" + cp0 + ',#' + d1 + ',#' + d2 + ')');
+  var abr = ent("ADVANCED_BREP_SHAPE_REPRESENTATION('',(" + breps.map(function(x){ return '#' + x; }).concat(['#' + ax0]).join(',') + '),#' + ctx + ')');
+
+  var ac = ent("APPLICATION_CONTEXT('automotive design')");
+  ent("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#" + ac + ')');
+  var pc = ent("PRODUCT_CONTEXT('',#" + ac + ",'mechanical')");
+  var prod = ent("PRODUCT('Heatsink','Heatsink','',(#" + pc + '))');
+  var pdf = ent("PRODUCT_DEFINITION_FORMATION('','',#" + prod + ')');
+  var pdc = ent("PRODUCT_DEFINITION_CONTEXT('part definition',#" + ac + ",'design')");
+  var pd = ent("PRODUCT_DEFINITION('design','',#" + pdf + ',#' + pdc + ')');
+  var pds = ent("PRODUCT_DEFINITION_SHAPE('','',#" + pd + ')');
+  ent('SHAPE_DEFINITION_REPRESENTATION(#' + pds + ',#' + abr + ')');
+
+  var out = 'ISO-10303-21;\nHEADER;\n';
+  out += "FILE_DESCRIPTION((''),'2;1');\n";
+  out += "FILE_NAME('Heatsink.step','1970-01-01T00:00:00',(''),(''),'','','');\n";
+  out += "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\n";
+  out += 'ENDSEC;\nDATA;\n' + lines.join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n';
+  return out;
+}
+function sub(a,b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function dot(a,b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+function norm3(v){ var L = Math.hypot(v[0],v[1],v[2]) || 1; return [v[0]/L, v[1]/L, v[2]/L]; }
+
+/* ---------- DXF（X-Y 截面轮廓，R12） ---------- */
+function makeDXF(P){
+  var out = [];
+  function g(code, val){ out.push(String(code)); out.push(String(val)); }
+  g(0,'SECTION'); g(2,'HEADER');
+  g(9,'$ACADVER'); g(1,'AC1009');
+  g(9,'$INSUNITS'); g(70,4);
+  g(0,'ENDSEC');
+  g(0,'SECTION'); g(2,'ENTITIES');
+  sections(P).forEach(function(s){
+    var poly = s.poly;
+    for (var i = 0; i < poly.length; i++){
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      g(0,'LINE'); g(8,'0');
+      g(10, a[0].toFixed(6)); g(20, a[1].toFixed(6)); g(30,'0.0');
+      g(11, b[0].toFixed(6)); g(21, b[1].toFixed(6)); g(31,'0.0');
+    }
+  });
+  g(0,'ENDSEC'); g(0,'EOF');
+  return out.join('\r\n') + '\r\n';
+}
+
+/* ---------- 画布预览（正交投影 + 画家算法） ---------- */
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var view = {yaw:-0.62, pitch:0.42, zoom:1, drag:false, lx:0, ly:0};
+var mesh = [], bbox = null, dpr = 1;
+
+function fitCanvas(){
+  dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  var r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * dpr);
+  cv.height = Math.round(r.height * dpr);
+}
+
+function updateBBox(tris){
+  var mn = [Infinity,Infinity,Infinity], mx = [-Infinity,-Infinity,-Infinity];
+  tris.forEach(function(t){ t.forEach(function(p){
+    for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; }
+  }); });
+  bbox = {mn:mn, mx:mx, c:[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2],
+          d:Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]) || 1};
+}
+
+function project(p){
+  var x = p[0]-bbox.c[0], y = p[1]-bbox.c[1], z = p[2]-bbox.c[2];
+  var cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  var X =  x*cy + z*sy;
+  var Z = -x*sy + z*cy;
+  var cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  var Y = y*cp - Z*sp;
+  var D = y*sp + Z*cp;
+  var s = (Math.min(cv.width, cv.height) * 0.72 / bbox.d) * view.zoom;
+  return {x: cv.width/2 + X*s, y: cv.height/2 - Y*s, d: D};
+}
+
+function render(){
+  if (!mesh.length || !bbox) return;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,cv.width,cv.height);
+
+  var L = norm3([0.35, 0.72, 0.60]);
+  var cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  var cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+
+  var items = [], i, t, n, nx, ny, nz, nd, a, b, c, lam;
+  for (i = 0; i < mesh.length; i++){
+    t = mesh[i]; n = normal(t);
+    nx = n[0]*cy + n[2]*sy; nz = -n[0]*sy + n[2]*cy;
+    ny = n[1]*cp - nz*sp; nd = n[1]*sp + nz*cp;
+    a = project(t[0]); b = project(t[1]); c = project(t[2]);
+    lam = Math.max(0, nx*L[0] + ny*L[1] + nd*L[2]);
+    items.push({a:a, b:b, c:c, d:(a.d+b.d+c.d)/3, sh:0.30 + 0.70*lam});
   }
+  items.sort(function(p, q){ return p.d - q.d; });
 
-  const cdSize = centralDir.reduce((s, c) => s + c.length, 0);
-  const eocd = new Uint8Array(22);
-  const eov = new DataView(eocd.buffer);
-  eov.setUint32(0, 0x06054b50, true);
-  eov.setUint16(8, files.length, true);
-  eov.setUint16(10, files.length, true);
-  eov.setUint32(12, cdSize, true);
-  eov.setUint32(16, offset, true);
-
-  const totalSize = offset + cdSize + 22;
-  const zip = new Uint8Array(totalSize);
-  let p = 0;
-  for (const part of parts) { zip.set(part, p); p += part.length; }
-  for (const cd of centralDir) { zip.set(cd, p); p += cd.length; }
-  zip.set(eocd, p);
-
-  return new Blob([zip], { type: 'application/zip' });
+  for (var k = 0; k < items.length; k++){
+    var it = items[k], tint = it.sh;
+    var r = Math.round(56 + 120*tint), g2 = Math.round(84 + 126*tint), bl = Math.round(118 + 122*tint);
+    ctx.fillStyle = 'rgb(' + r + ',' + g2 + ',' + bl + ')';
+    ctx.beginPath();
+    ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.lineTo(it.c.x, it.c.y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.stroke();
+  }
 }
 
-// ── UI ──
-function showToast(msg, type = 'success') {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.className = `toast ${type} show`;
-  setTimeout(() => t.classList.remove('show'), 3000);
+/* ---------- 交互 ---------- */
+cv.addEventListener('pointerdown', function(e){ view.drag = true; view.lx = e.clientX; view.ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerup', function(e){ view.drag = false; });
+cv.addEventListener('pointermove', function(e){
+  if (!view.drag) return;
+  view.yaw += (e.clientX - view.lx) * 0.008;
+  view.pitch += (e.clientY - view.ly) * 0.008;
+  view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch));
+  view.lx = e.clientX; view.ly = e.clientY;
+  render();
+});
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  view.zoom *= (e.deltaY < 0 ? 1.08 : 0.92);
+  view.zoom = Math.max(0.4, Math.min(3, view.zoom));
+  render();
+}, {passive:false});
+
+/* ---------- 下载 ---------- */
+function download(filename, content, mime){
+  var blob = new Blob([content], {type:mime});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+}
+function round(v){ return Math.round(v * 10) / 10; }
+function baseName(P){
+  return 'Heatsink_' + round(P.BD) + 'x' + round(P.W) + 'x' + round(P.BT + P.FH);
 }
 
-function getParams() {
-  const g = id => parseFloat(document.getElementById(id).value);
-  return {
-    baseWidth: g('baseWidth'),
-    baseThickness: g('baseThickness'),
-    length: g('length'),
-    finHeight: g('finHeight'),
-    finThickness: g('finThickness'),
-    finGap: g('finGap'),
-    finCount: g('finCount'),
-    draftAngle: g('draftAngle'),
-    backFins: document.getElementById('backFins').checked,
-    backFinThickness: g('backFinThickness'),
-    backFinCount: g('backFinCount'),
-    frontFins: document.getElementById('frontFins').checked,
-    frontFinThickness: g('frontFinThickness'),
-    frontFinCount: g('frontFinCount')
-  };
+/* ---------- 主流程 ---------- */
+var cur = null, solids = null;
+
+function refresh(){
+  var P = compute();
+  cur = P;
+
+  setKV('oN', P.N, ' 齿');
+  setKV('oRW', P.RW.toFixed(2), ' mm');
+  setKV('oFW', P.FW.toFixed(2), ' mm');
+  setKV('oP', P.pitch.toFixed(2), ' mm');
+  setKV('oTW', P.topW.toFixed(2), ' mm');
+  setKV('oV', (P.vol/1000).toFixed(1), ' cm³');
+  document.getElementById('offTip').textContent = P.off.toFixed(3);
+
+  var box = document.getElementById('warnBox');
+  var msgs = P.warn.slice();
+  if (P.shrunk) msgs.unshift('FWidth 不足 2 mm，RWidth 已自动缩小到 ' + P.RW.toFixed(2) + ' mm。');
+  if (msgs.length){ box.textContent = msgs.join('  '); box.classList.add('show'); }
+  else { box.classList.remove('show'); }
+
+  var ok = P.warn.length === 0;
+  ['dlStep','dlStl','dlDxf'].forEach(function(id){ document.getElementById(id).disabled = !ok; });
+
+  solids = buildSolids(P);
+  mesh = buildMesh(P);
+  updateBBox(mesh);
+  document.getElementById('badge').textContent =
+    P.BD + ' × ' + P.W + ' × ' + (P.BT + P.FH) + ' mm · ' + P.N + ' 齿 · ' + solids.length + ' 实体';
+  render();
+}
+function setKV(id, v, unit){
+  document.getElementById(id).innerHTML = v + '<small>' + unit + '</small>';
 }
 
-// Auto-calculate fin count from baseWidth, finThickness, finGap
-function calcFinCount() {
-  const bw = parseFloat(document.getElementById('baseWidth').value) || 0;
-  const ft = parseFloat(document.getElementById('finThickness').value) || 0;
-  const fg = parseFloat(document.getElementById('finGap').value) || 0;
-  if (bw <= 0 || ft <= 0 || fg <= 0) return 0;
-  // Fin count: N*FT + (N-1)*FG <= BaseWidth
-  // N <= (BaseWidth + FG) / (FT + FG)
-  const n = Math.floor((bw + fg) / (ft + fg));
-  return Math.max(1, n);
-}
+document.getElementById('dlStep').addEventListener('click', function(){
+  if (!cur) return;
+  try{ download(baseName(cur) + '.step', makeSTEP(solids), 'application/step'); }
+  catch(err){ alert('生成 STEP 失败：' + err.message); }
+});
+document.getElementById('dlStl').addEventListener('click', function(){
+  if (!cur) return;
+  try{ download(baseName(cur) + '.stl', makeSTL(mesh), 'model/stl'); }
+  catch(err){ alert('生成 STL 失败：' + err.message); }
+});
+document.getElementById('dlDxf').addEventListener('click', function(){
+  if (!cur) return;
+  try{ download(baseName(cur) + '_section.dxf', makeDXF(cur), 'image/vnd.dxf'); }
+  catch(err){ alert('生成 DXF 失败：' + err.message); }
+});
 
-// Listen for parameter changes to auto-update fin counts
-['baseWidth', 'finThickness', 'finGap'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    const n = calcFinCount();
-    document.getElementById('finCount').value = n;
-    document.getElementById('backFinCount').value = n;
-    document.getElementById('frontFinCount').value = n;
+document.getElementById('reset').addEventListener('click', function(){
+  ['BD','BT','W','FH','FT','FG','DA','RW0'].forEach(function(k){
+    document.getElementById(k).value = DEF[k];
+    document.getElementById(k).classList.remove('bad');
+  });
+  refresh();
+});
+
+['BD','BT','W','FH','FT','FG','DA','RW0'].forEach(function(k){
+  var el = document.getElementById(k);
+  el.addEventListener('input', function(){
+    var v = parseFloat(el.value);
+    el.classList.toggle('bad', el.value !== '' && (isNaN(v) || v <= 0));
+    refresh();
   });
 });
 
-function generate() {
-  const params = getParams();
-  if (params.finCount < 1 || params.baseWidth < 1) {
-    showToast('参数无效', 'error');
-    return;
-  }
+window.addEventListener('resize', function(){ fitCanvas(); render(); });
 
-  try {
-    if (!gl) {
-      if (!initGL()) return;
-    }
+window.HEATSINK = {compute:compute, buildSolids:buildSolids, buildMesh:buildMesh,
+                   makeSTL:makeSTL, makeSTEP:makeSTEP, makeDXF:makeDXF, refresh:refresh};
 
-    currentMesh = buildHeatSink(params);
-    draw();
-
-    // Stats
-    const totalH = params.baseThickness + params.finHeight;
-    const finVolume = params.finCount * params.finThickness * params.finHeight * params.length / 1000;
-    const baseVolume = params.baseWidth * params.baseThickness * params.length / 1000;
-    let extraVol = 0;
-    if (params.backFins) {
-      const bfc = Math.max(1, Math.floor((params.baseWidth + params.finGap) / (params.finThickness + params.finGap)));
-      extraVol += bfc * params.finThickness * params.finHeight * params.backFinThickness / 1000;
-    }
-    if (params.frontFins) {
-      const ffc = Math.max(1, Math.floor((params.baseWidth + params.finGap) / (params.finThickness + params.finGap)));
-      extraVol += ffc * params.finThickness * params.finHeight * params.frontFinThickness / 1000;
-    }
-    const totalVol = finVolume + baseVolume + extraVol;
-
-    document.getElementById('statFinCount').textContent = params.finCount;
-    document.getElementById('statTotalHeight').textContent = totalH.toFixed(1);
-    document.getElementById('statVolume').textContent = totalVol.toFixed(1);
-    document.getElementById('stats').style.display = 'grid';
-    document.getElementById('actions').style.display = 'flex';
-
-    showToast('模型生成成功');
-  } catch (e) {
-    console.error(e);
-    showToast('生成失败: ' + e.message, 'error');
-  }
-}
-
-function exportSTL() {
-  if (!currentMesh) { showToast('请先生成模型', 'error'); return; }
-  const stl = meshToBinarySTL(currentMesh.verts, currentMesh.indices);
-  const params = getParams();
-  const name = `heatsink_${params.baseWidth}x${params.finHeight}x${params.finCount}f.stl`;
-  downloadBlob(new Blob([stl], { type: 'application/octet-stream' }), name);
-  showToast('STL 已导出');
-}
-
-function resetView() {
-  cameraAngleX = 0.4;
-  cameraAngleY = 0.7;
-  cameraDist = 300;
-  if (currentMesh) draw();
-  // Toggle back to schematic if no mesh
-  if (!currentMesh) {
-    const schematic = document.getElementById('schematicView');
-    const cv = document.getElementById('preview');
-    if (schematic && cv) {
-      schematic.style.display = '';
-      cv.style.display = 'none';
-    }
-  }
-}
-
-function showSchematic() {
-  const schematic = document.getElementById('schematicView');
-  const cv = document.getElementById('preview');
-  if (schematic && cv) {
-    schematic.style.display = '';
-    cv.style.display = 'none';
-  }
-}
-
-function generateBatch() {
-  const lines = document.getElementById('batchInput').value.trim().split('\n').filter(l => l.trim());
-  if (lines.length === 0) { showToast('请输入参数', 'error'); return; }
-
-  const files = [];
-  let ok = 0, fail = 0;
-
-  for (const line of lines) {
-    const parts = line.split(',').map(s => s.trim());
-    if (parts.length < 7) { fail++; continue; }
-    try {
-      const bw = parseFloat(parts[0]);
-      const ft = parseFloat(parts[4]);
-      const fg = parseFloat(parts[5]);
-      const fc = Math.floor((bw + fg) / (ft + fg)); // auto-calc
-      const params = {
-        baseWidth: bw,
-        baseThickness: parseFloat(parts[1]),
-        length: parseFloat(parts[2]),
-        finHeight: parseFloat(parts[3]),
-        finThickness: ft,
-        finGap: fg,
-        finCount: Math.max(1, fc),
-        draftAngle: 0,
-        backFins: false,
-        backFinThickness: 4,
-        backFinCount: 1,
-        frontFins: false,
-        frontFinThickness: 4,
-        frontFinCount: 1
-      };
-      const mesh = buildHeatSink(params);
-      const stl = meshToBinarySTL(mesh.verts, mesh.indices);
-      const name = `heatsink_${params.baseWidth}x${params.finHeight}x${params.finCount}f.stl`;
-      files.push({ name, data: new Uint8Array(stl) });
-      ok++;
-    } catch (e) {
-      fail++;
-    }
-  }
-
-  if (files.length > 0) {
-    const zip = createZip(files);
-    downloadBlob(zip, 'heatsinks_batch.zip');
-    showToast(`已导出 ${ok} 个 STL（失败 ${fail}）`);
-  } else {
-    showToast('没有成功生成任何模型', 'error');
-  }
-}
+fitCanvas();
+refresh();
+})();
 </script>
 </body>
 </html>
