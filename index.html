@@ -73,6 +73,19 @@
     background:rgba(255,255,255,.8); border:1px solid var(--line); border-radius:20px; padding:4px 11px;
     font-variant-numeric:tabular-nums;
   }
+  .toggle{
+    position:absolute; right:14px; top:46px; display:inline-flex; align-items:center; gap:5px;
+    font-size:11.5px; color:#2b4a68; background:rgba(255,255,255,.8);
+    border:1px solid var(--line); border-radius:20px; padding:4px 11px; cursor:pointer;
+    user-select:none;
+  }
+  .toggle input{margin:0; accent-color:var(--accent); width:12px; height:12px}
+  .legend{
+    position:absolute; left:14px; bottom:44px; font-size:11.5px; color:#2b4a68;
+    background:rgba(255,255,255,.82); border:1px solid var(--line); border-radius:8px;
+    padding:6px 10px; line-height:1.55; font-variant-numeric:tabular-nums;
+    backdrop-filter:blur(3px);
+  }
   footer{padding:0 22px 18px; font-size:11px; color:#93a1af; text-align:center}
 </style>
 </head>
@@ -137,7 +150,9 @@
   <section class="panel stage">
     <canvas id="cv"></canvas>
     <div class="badge" id="badge">–</div>
-    <div class="hint">拖动旋转 · 滚轮缩放</div>
+    <label class="toggle"><input type="checkbox" id="dimToggle" checked>尺寸标注</label>
+    <div class="legend" id="legend">–</div>
+    <div class="hint">拖动旋转 · 滚轮缩放 · 尺寸随参数实时更新</div>
   </section>
 </main>
 
@@ -492,6 +507,86 @@ function render(){
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.stroke();
   }
+
+  drawDims(cur);
+}
+
+/* ---------- 尺寸标注（跟随模型的正交投影） ---------- */
+var dimsOn = true;
+
+function fmtNum(v){ return String(Math.round(v * 100) / 100); }
+
+function drawDims(P){
+  if (!dimsOn || !P || !bbox) return;
+  var dd = dpr, cx0 = cv.width / 2, cy0 = cv.height / 2;
+  var OFF = 22 * dd;
+
+  var items = [
+    {a:[0, 0, 0],            b:[P.BD, 0, 0],          label:'BaseDepth ' + fmtNum(P.BD) + ' mm'},
+    {a:[0, 0, 0],            b:[0, 0, P.W],           label:'Width ' + fmtNum(P.W) + ' mm'},
+    {a:[P.BD, P.BT, 0],      b:[P.BD, 0, 0],          label:'BaseThickness ' + fmtNum(P.BT) + ' mm'},
+    {a:[0, P.BT + P.FH, 0],  b:[0, P.BT, 0],          label:'FinHeight ' + fmtNum(P.FH) + ' mm'}
+  ];
+
+  items.forEach(function(it){
+    var A = project(it.a), B = project(it.b);
+    var dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+    if (L < 8) return;
+    var ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+    if ((mx - cx0) * nx + (my - cy0) * ny < 0){ nx = -nx; ny = -ny; }
+
+    var A2 = {x:A.x + nx*OFF, y:A.y + ny*OFF}, B2 = {x:B.x + nx*OFF, y:B.y + ny*OFF};
+
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(35,63,92,.32)'; ctx.lineWidth = 1 * dd;
+    seg(A.x, A.y, A2.x, A2.y); seg(B.x, B.y, B2.x, B2.y);
+
+    ctx.strokeStyle = 'rgba(20,46,76,.82)'; ctx.lineWidth = 1.2 * dd;
+    seg(A2.x, A2.y, B2.x, B2.y);
+
+    ctx.fillStyle = 'rgba(20,46,76,.85)';
+    arrow(A2.x, A2.y, ux, uy, 5.4 * dd);
+    arrow(B2.x, B2.y, -ux, -uy, 5.4 * dd);
+
+    drawLabel(mx + nx * OFF + nx * 13 * dd, my + ny * OFF + ny * 13 * dd, it.label);
+  });
+}
+
+function seg(x1, y1, x2, y2){
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+
+function arrow(x, y, ux, uy, s){
+  var wx = -uy * s * 0.40, wy = ux * s * 0.40;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - ux * s + wx, y - uy * s + wy);
+  ctx.lineTo(x - ux * s - wx, y - uy * s - wy);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawLabel(x, y, text){
+  var dd = dpr;
+  ctx.font = '600 ' + Math.round(11.5 * dd) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  var w = ctx.measureText(text).width, h = 16 * dd;
+  var left = Math.min(Math.max(x - w / 2, 8 * dd), cv.width - w - 8 * dd);
+  var top  = Math.min(Math.max(y - h / 2, 8 * dd), cv.height - h - 8 * dd);
+  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  roundRect(left - 5 * dd, top, w + 10 * dd, h, 4 * dd);
+  ctx.fillStyle = '#1b3350';
+  ctx.fillText(text, left, top + h / 2 + 0.4 * dd);
+}
+
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath(); ctx.fill();
 }
 
 /* ---------- 交互 ---------- */
@@ -555,6 +650,9 @@ function refresh(){
   updateBBox(mesh);
   document.getElementById('badge').textContent =
     P.BD + ' × ' + P.W + ' × ' + (P.BT + P.FH) + ' mm · ' + P.N + ' 齿 · ' + solids.length + ' 实体';
+  document.getElementById('legend').textContent =
+    '齿距 ' + P.pitch.toFixed(2) + ' mm ｜ 齿底厚 ' + P.FT.toFixed(2) +
+    ' ｜ 齿隙 ' + P.FG.toFixed(2) + ' ｜ 齿顶宽 ' + P.topW.toFixed(2) + ' ｜ 共 ' + P.N + ' 齿';
   render();
 }
 function setKV(id, v, unit){
@@ -585,6 +683,10 @@ document.getElementById('reset').addEventListener('click', function(){
   refresh();
 });
 
+var dimToggle = document.getElementById('dimToggle');
+dimsOn = dimToggle.checked;
+dimToggle.addEventListener('change', function(){ dimsOn = dimToggle.checked; render(); });
+
 ['BD','BT','W','FH','FT','FG','DA','RW0'].forEach(function(k){
   var el = document.getElementById(k);
   el.addEventListener('input', function(){
@@ -597,7 +699,7 @@ document.getElementById('reset').addEventListener('click', function(){
 window.addEventListener('resize', function(){ fitCanvas(); render(); });
 
 window.HEATSINK = {compute:compute, buildSolids:buildSolids, buildMesh:buildMesh,
-                   makeSTL:makeSTL, makeSTEP:makeSTEP, makeDXF:makeDXF, refresh:refresh};
+                   makeSTL:makeSTL, makeSTEP:makeSTEP, makeDXF:makeDXF, drawDims:drawDims, refresh:refresh};
 
 fitCanvas();
 refresh();
