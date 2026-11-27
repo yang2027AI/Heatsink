@@ -369,108 +369,123 @@ BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount
         <div class="preview-placeholder" id="schematicView">
           <svg class="schematic-svg" viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg">
             <!-- Title -->
-            <text x="280" y="22" text-anchor="middle" fill="#8888a0" font-size="13" font-weight="600">散热片结构示意图</text>
-            <text x="280" y="38" text-anchor="middle" fill="#555570" font-size="10">侧视图（截面）</text>
+            <text x="280" y="20" text-anchor="middle" fill="#8888a0" font-size="13" font-weight="600">散热片结构示意图</text>
+            <text x="280" y="35" text-anchor="middle" fill="#555570" font-size="10">侧视图（截面）</text>
 
-            <!-- === Heat sink cross-section === -->
+            <!-- === Complete heat sink profile as one path (cross-section) === -->
+            <!--
+              Cross-section outline (single closed path):
+              Start at bottom-left of side fin, go around the entire profile.
+              
+              Layout (all in SVG coords, y-down):
+              - Side fins: x=50..68 (left), x=492..510 (right), y=130..240
+              - Base: x=68..492, y=200..240
+              - Main fins: 7 fins, each 14px wide, from y=100 to y=200
+                fin centers at: 120, 172, 224, 276, 328, 380, 432
+                fin left edges: 113, 165, 217, 269, 321, 373, 425
+                fin right edges: 127, 179, 231, 283, 335, 387, 439
+            -->
+
+            <!-- Left side fin (flush with base) -->
+            <rect x="50" y="130" width="18" height="110" class="part-sidefin"/>
+            <!-- Right side fin (flush with base) -->
+            <rect x="492" y="130" width="18" height="110" class="part-sidefin"/>
+
             <!-- Base plate -->
-            <rect x="80" y="200" width="400" height="40" rx="2" class="part-base"/>
-            <!-- Fins on top (5 representative fins) -->
-            <rect x="110" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="160" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="210" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="260" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="310" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="360" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <rect x="410" y="100" width="14" height="100" rx="1" class="part-fin"/>
-            <!-- Side fins -->
-            <rect x="55" y="140" width="18" height="60" rx="1" class="part-sidefin"/>
-            <rect x="487" y="140" width="18" height="60" rx="1" class="part-sidefin"/>
+            <rect x="68" y="200" width="424" height="40" class="part-base"/>
+
+            <!-- Main fins on top of base -->
+            <rect x="113" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="165" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="217" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="269" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="321" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="373" y="100" width="14" height="100" class="part-fin"/>
+            <rect x="425" y="100" width="14" height="100" class="part-fin"/>
 
             <!-- === Dimension lines === -->
 
-            <!-- FinHeight: vertical, left side -->
-            <line x1="90" y1="100" x2="90" y2="200" class="dim-line"/>
-            <line x1="85" y1="100" x2="95" y2="100" class="dim-line"/>
-            <line x1="85" y1="200" x2="95" y2="200" class="dim-line"/>
-            <!-- arrow heads -->
-            <polygon points="90,100 87,106 93,106" class="arrow-head"/>
-            <polygon points="90,200 87,194 93,194" class="arrow-head"/>
-            <text x="82" y="155" text-anchor="end" class="dim-text">27</text>
-            <text x="82" y="168" text-anchor="end" class="dim-label">FinHeight</text>
+            <!-- FinHeight: vertical, left of first fin -->
+            <line x1="100" y1="100" x2="100" y2="200" class="dim-line"/>
+            <line x1="95" y1="100" x2="105" y2="100" class="dim-line"/>
+            <line x1="95" y1="200" x2="105" y2="200" class="dim-line"/>
+            <polygon points="100,100 97,106 103,106" class="arrow-head"/>
+            <polygon points="100,200 97,194 103,194" class="arrow-head"/>
+            <text x="93" y="148" text-anchor="end" class="dim-text">27</text>
+            <text x="93" y="161" text-anchor="end" class="dim-label">FinHeight</text>
 
             <!-- BaseThickness: vertical, right side of base -->
-            <line x1="495" y1="200" x2="495" y2="240" class="dim-line"/>
-            <line x1="490" y1="200" x2="500" y2="200" class="dim-line"/>
-            <line x1="490" y1="240" x2="500" y2="240" class="dim-line"/>
-            <polygon points="495,200 492,206 498,206" class="arrow-head"/>
-            <polygon points="495,240 492,234 498,234" class="arrow-head"/>
-            <text x="505" y="218" class="dim-text">7</text>
-            <text x="505" y="231" class="dim-label">BaseThk</text>
+            <line x1="520" y1="200" x2="520" y2="240" class="dim-line"/>
+            <line x1="515" y1="200" x2="525" y2="200" class="dim-line"/>
+            <line x1="515" y1="240" x2="525" y2="240" class="dim-line"/>
+            <polygon points="520,200 517,206 523,206" class="arrow-head"/>
+            <polygon points="520,240 517,234 523,234" class="arrow-head"/>
+            <text x="530" y="218" class="dim-text">7</text>
+            <text x="530" y="231" class="dim-label">BaseThk</text>
 
-            <!-- BaseWidth: horizontal, below base -->
-            <line x1="80" y1="265" x2="480" y2="265" class="dim-line"/>
-            <line x1="80" y1="242" x2="80" y2="270" class="dim-line"/>
-            <line x1="480" y1="242" x2="480" y2="270" class="dim-line"/>
-            <polygon points="80,265 86,262 86,268" class="arrow-head"/>
-            <polygon points="480,265 474,262 474,268" class="arrow-head"/>
-            <text x="280" y="282" text-anchor="middle" class="dim-text">189</text>
-            <text x="280" y="295" text-anchor="middle" class="dim-label">BaseWidth</text>
+            <!-- BaseWidth: horizontal, below base (from left side fin inner to right side fin inner) -->
+            <line x1="68" y1="268" x2="492" y2="268" class="dim-line"/>
+            <line x1="68" y1="242" x2="68" y2="273" class="dim-line"/>
+            <line x1="492" y1="242" x2="492" y2="273" class="dim-line"/>
+            <polygon points="68,268 74,265 74,271" class="arrow-head"/>
+            <polygon points="492,268 486,265 486,271" class="arrow-head"/>
+            <text x="280" y="285" text-anchor="middle" class="dim-text">189</text>
+            <text x="280" y="298" text-anchor="middle" class="dim-label">BaseWidth</text>
 
-            <!-- FinThickness: horizontal, top of a fin -->
-            <line x1="110" y1="85" x2="124" y2="85" class="dim-line"/>
-            <line x1="110" y1="96" x2="110" y2="90" class="dim-line"/>
-            <line x1="124" y1="96" x2="124" y2="90" class="dim-line"/>
-            <polygon points="110,85 116,82 116,88" class="arrow-head"/>
-            <polygon points="124,85 118,82 118,88" class="arrow-head"/>
-            <text x="134" y="82" class="dim-text">1.2</text>
-            <text x="134" y="95" class="dim-label">FinThk</text>
+            <!-- FinThickness: on second fin (more room) -->
+            <line x1="165" y1="88" x2="179" y2="88" class="dim-line"/>
+            <line x1="165" y1="98" x2="165" y2="93" class="dim-line"/>
+            <line x1="179" y1="98" x2="179" y2="93" class="dim-line"/>
+            <polygon points="165,88 171,85 171,91" class="arrow-head"/>
+            <polygon points="179,88 173,85 173,91" class="arrow-head"/>
+            <text x="186" y="85" class="dim-text">1.2</text>
+            <text x="186" y="98" class="dim-label">FinThk</text>
 
-            <!-- FinGap: horizontal between two fins -->
-            <line x1="124" y1="70" x2="160" y2="70" class="dim-line"/>
-            <line x1="124" y1="78" x2="124" y2="74" class="dim-line"/>
-            <line x1="160" y1="78" x2="160" y2="74" class="dim-line"/>
-            <polygon points="124,70 130,67 130,73" class="arrow-head"/>
-            <polygon points="160,70 154,67 154,73" class="arrow-head"/>
-            <text x="142" y="62" text-anchor="middle" class="dim-text">3.5</text>
-            <text x="142" y="55" text-anchor="middle" class="dim-label">FinGap</text>
+            <!-- FinGap: between fin 2 and fin 3 -->
+            <line x1="179" y1="72" x2="217" y2="72" class="dim-line"/>
+            <line x1="179" y1="82" x2="179" y2="77" class="dim-line"/>
+            <line x1="217" y1="82" x2="217" y2="77" class="dim-line"/>
+            <polygon points="179,72 185,69 185,75" class="arrow-head"/>
+            <polygon points="217,72 211,69 211,75" class="arrow-head"/>
+            <text x="198" y="64" text-anchor="middle" class="dim-text">3.5</text>
+            <text x="198" y="56" text-anchor="middle" class="dim-label">FinGap</text>
 
-            <!-- FinCount: bracket spanning all fins -->
-            <line x1="110" y1="45" x2="424" y2="45" class="dim-line" stroke-dasharray="4,3"/>
-            <line x1="110" y1="50" x2="110" y2="40" class="dim-line"/>
-            <line x1="424" y1="50" x2="424" y2="40" class="dim-line"/>
-            <text x="267" y="38" text-anchor="middle" class="dim-text">51 片</text>
-            <text x="267" y="52" text-anchor="middle" class="dim-label">FinCount</text>
+            <!-- FinCount: bracket spanning all main fins -->
+            <line x1="113" y1="45" x2="439" y2="45" class="dim-line" stroke-dasharray="4,3"/>
+            <line x1="113" y1="50" x2="113" y2="40" class="dim-line"/>
+            <line x1="439" y1="50" x2="439" y2="40" class="dim-line"/>
+            <text x="276" y="38" text-anchor="middle" class="dim-text">51 片</text>
+            <text x="276" y="52" text-anchor="middle" class="dim-label">FinCount</text>
 
-            <!-- SideFinThickness: vertical, far left -->
-            <line x1="35" y1="140" x2="35" y2="200" class="dim-line"/>
-            <line x1="30" y1="140" x2="40" y2="140" class="dim-line"/>
-            <line x1="30" y1="200" x2="40" y2="200" class="dim-line"/>
-            <polygon points="35,140 32,146 38,146" class="arrow-head"/>
-            <polygon points="35,200 32,194 38,194" class="arrow-head"/>
-            <text x="28" y="168" text-anchor="end" class="dim-text">4</text>
-            <text x="28" y="181" text-anchor="end" class="dim-label">SideFinThk</text>
+            <!-- SideFinThickness: horizontal, above left side fin -->
+            <line x1="50" y1="120" x2="68" y2="120" class="dim-line"/>
+            <line x1="50" y1="128" x2="50" y2="125" class="dim-line"/>
+            <line x1="68" y1="128" x2="68" y2="125" class="dim-line"/>
+            <polygon points="50,120 56,117 56,123" class="arrow-head"/>
+            <polygon points="68,120 62,117 62,123" class="arrow-head"/>
+            <text x="28" y="117" class="dim-text">4</text>
+            <text x="28" y="130" class="dim-label">SideFinThk</text>
 
-            <!-- Length annotation (arrow along the base, front face) -->
-            <line x1="80" y1="320" x2="480" y2="320" class="dim-line" stroke-dasharray="4,3"/>
-            <polygon points="80,320 88,316 88,324" class="arrow-head"/>
-            <polygon points="480,320 472,316 472,324" class="arrow-head"/>
+            <!-- Length annotation -->
+            <line x1="50" y1="320" x2="510" y2="320" class="dim-line" stroke-dasharray="4,3"/>
+            <polygon points="50,320 58,316 58,324" class="arrow-head"/>
+            <polygon points="510,320 502,316 502,324" class="arrow-head"/>
             <text x="280" y="338" text-anchor="middle" class="dim-text">220</text>
             <text x="280" y="352" text-anchor="middle" class="dim-label">Length（沿挤出方向）</text>
 
-            <!-- Draft angle annotation -->
-            <text x="460" y="120" text-anchor="start" class="dim-label">DraftAngle</text>
-            <text x="460" y="132" text-anchor="start" class="dim-label">（鳍片倾角，默认0°）</text>
-            <line x1="424" y1="100" x2="435" y2="115" class="dim-line" stroke-dasharray="2,2"/>
-            <path d="M 424,100 A 15,15 0 0,1 424,115" class="dim-line" fill="none" stroke-dasharray="2,2"/>
+            <!-- Draft angle annotation (right side, on last fin) -->
+            <line x1="439" y1="100" x2="452" y2="118" class="dim-line" stroke-dasharray="3,2"/>
+            <path d="M 439,100 A 18,18 0 0,1 439,118" class="dim-line" fill="none" stroke-dasharray="3,2"/>
+            <text x="458" y="108" class="dim-label">DraftAngle</text>
+            <text x="458" y="121" class="dim-label">（倾角，默认0°）</text>
 
             <!-- Legend -->
-            <rect x="80" y="370" width="14" height="10" class="part-base"/>
-            <text x="100" y="379" fill="#8888a0" font-size="10">基底 (Base)</text>
-            <rect x="180" y="370" width="14" height="10" class="part-fin"/>
-            <text x="200" y="379" fill="#8888a0" font-size="10">散热鳍片 (Fin)</text>
-            <rect x="310" y="370" width="14" height="10" class="part-sidefin"/>
-            <text x="330" y="379" fill="#8888a0" font-size="10">侧鳍片 (Side Fin)</text>
+            <rect x="80" y="375" width="14" height="10" class="part-base"/>
+            <text x="100" y="384" fill="#8888a0" font-size="10">基底 (Base)</text>
+            <rect x="190" y="375" width="14" height="10" class="part-fin"/>
+            <text x="210" y="384" fill="#8888a0" font-size="10">散热鳍片 (Fin)</text>
+            <rect x="330" y="375" width="14" height="10" class="part-sidefin"/>
+            <text x="350" y="384" fill="#8888a0" font-size="10">侧鳍片 (Side Fin)</text>
           </svg>
           <p style="color:#555570; font-size:11px; margin-top:12px; text-align:center;">
             输入左侧参数 → 点击「生成模型」→ 3D 预览 → 导出 STL
