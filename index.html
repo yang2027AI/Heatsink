@@ -315,8 +315,8 @@
 
       <div class="param-row" style="margin-top:10px;">
         <div class="param-group">
-          <label>散热片数量 FinCount</label>
-          <input type="number" id="finCount" value="51" min="1" max="200" step="1">
+          <label>鳍片数量（自动计算）</label>
+          <input type="number" id="finCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;">
         </div>
         <div class="param-group">
           <label>倾角 DraftAngle (°)</label>
@@ -327,18 +327,36 @@
       <hr class="section-divider">
 
       <div class="toggle-row">
-        <input type="checkbox" id="sideFins" checked>
-        <label for="sideFins">两侧大鳍片（Side Fins）</label>
+        <input type="checkbox" id="backFins" checked>
+        <label for="backFins">背面鳍片（Back Fins）</label>
       </div>
 
       <div class="param-row">
         <div class="param-group">
-          <label>侧鳍厚度 SideFinThickness</label>
-          <input type="number" id="sideFinThickness" value="4" min="0.5" max="20" step="0.1">
+          <label>背鳍厚度 BackFinThickness</label>
+          <input type="number" id="backFinThickness" value="4" min="0.5" max="20" step="0.1">
         </div>
         <div class="param-group">
-          <label>侧鳍数量（每侧）</label>
-          <input type="number" id="sideFinCount" value="1" min="1" max="10" step="1">
+          <label>背鳍数量（每侧）</label>
+          <input type="number" id="backFinCount" value="1" min="1" max="10" step="1">
+        </div>
+      </div>
+
+      <hr class="section-divider">
+
+      <div class="toggle-row">
+        <input type="checkbox" id="frontFins">
+        <label for="frontFins">前面鳍片（Front Fins）</label>
+      </div>
+
+      <div class="param-row">
+        <div class="param-group">
+          <label>前鳍厚度 FrontFinThickness</label>
+          <input type="number" id="frontFinThickness" value="4" min="0.5" max="20" step="0.1">
+        </div>
+        <div class="param-group">
+          <label>前鳍数量（每侧）</label>
+          <input type="number" id="frontFinCount" value="1" min="1" max="10" step="1">
         </div>
       </div>
 
@@ -351,11 +369,11 @@
       <div class="batch-section">
         <h2 style="margin-top:16px;">批量生成</h2>
         <textarea class="batch-input" id="batchInput" placeholder="每行一组参数，格式：
-BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount
-189,7,220,27,1.2,3.5,51
-150,5,200,20,1.0,3.0,40
-100,4,180,15,0.8,2.5,30"></textarea>
-        <p class="hint">格式：BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount<br>导出为 ZIP 包含所有 STL</p>
+BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap
+189,7,220,27,1.2,3.5
+150,5,200,20,1.0,3.0
+100,4,180,15,0.8,2.5"></textarea>
+        <p class="hint">格式：BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap<br>鳍片数量自动计算 = ⌊(BaseWidth+FinGap)/(FinThickness+FinGap)⌋<br>导出为 ZIP 包含所有 STL</p>
         <button class="btn btn-secondary" style="margin-top:8px; width:100%; justify-content:center;" onclick="generateBatch()">
           📦 批量生成并导出 ZIP
         </button>
@@ -455,16 +473,16 @@ BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount
             <line x1="113" y1="50" x2="113" y2="40" class="dim-line"/>
             <line x1="439" y1="50" x2="439" y2="40" class="dim-line"/>
             <text x="276" y="38" text-anchor="middle" class="dim-text">51 片</text>
-            <text x="276" y="52" text-anchor="middle" class="dim-label">FinCount</text>
+            <text x="276" y="52" text-anchor="middle" class="dim-label">鳍片数量（自动）</text>
 
-            <!-- SideFinThickness: horizontal, above left side fin -->
+            <!-- BackFinThickness: horizontal, above left side fin -->
             <line x1="50" y1="120" x2="68" y2="120" class="dim-line"/>
             <line x1="50" y1="128" x2="50" y2="125" class="dim-line"/>
             <line x1="68" y1="128" x2="68" y2="125" class="dim-line"/>
             <polygon points="50,120 56,117 56,123" class="arrow-head"/>
             <polygon points="68,120 62,117 62,123" class="arrow-head"/>
-            <text x="28" y="117" class="dim-text">4</text>
-            <text x="28" y="130" class="dim-label">SideFinThk</text>
+            <text x="22" y="117" class="dim-text">4</text>
+            <text x="22" y="130" class="dim-label">背鳍厚</text>
 
             <!-- Length annotation -->
             <line x1="50" y1="320" x2="510" y2="320" class="dim-line" stroke-dasharray="4,3"/>
@@ -480,12 +498,14 @@ BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount
             <text x="458" y="121" class="dim-label">（倾角，默认0°）</text>
 
             <!-- Legend -->
-            <rect x="80" y="375" width="14" height="10" class="part-base"/>
-            <text x="100" y="384" fill="#8888a0" font-size="10">基底 (Base)</text>
-            <rect x="190" y="375" width="14" height="10" class="part-fin"/>
-            <text x="210" y="384" fill="#8888a0" font-size="10">散热鳍片 (Fin)</text>
-            <rect x="330" y="375" width="14" height="10" class="part-sidefin"/>
-            <text x="350" y="384" fill="#8888a0" font-size="10">侧鳍片 (Side Fin)</text>
+            <rect x="60" y="375" width="14" height="10" class="part-base"/>
+            <text x="80" y="384" fill="#8888a0" font-size="10">基底 (Base)</text>
+            <rect x="160" y="375" width="14" height="10" class="part-fin"/>
+            <text x="180" y="384" fill="#8888a0" font-size="10">鳍片 (Fin)</text>
+            <rect x="260" y="375" width="14" height="10" class="part-sidefin"/>
+            <text x="280" y="384" fill="#8888a0" font-size="10">背面鳍片 (Back Fin)</text>
+            <rect x="400" y="375" width="14" height="10" class="part-sidefin"/>
+            <text x="420" y="384" fill="#8888a0" font-size="10">前面鳍片 (Front Fin)</text>
           </svg>
           <p style="color:#555570; font-size:11px; margin-top:12px; text-align:center;">
             输入左侧参数 → 点击「生成模型」→ 3D 预览 → 导出 STL
@@ -666,7 +686,9 @@ function buildHeatSink(params) {
   const {
     baseWidth: BW, baseThickness: BT, length: L,
     finHeight: FH, finThickness: FT, finGap: FG, finCount: FC,
-    draftAngle: DA, sideFins: SF, sideFinThickness: SFT, sideFinCount: SFC
+    draftAngle: DA,
+    backFins: BF, backFinThickness: BFT, backFinCount: BFC,
+    frontFins: FF, frontFinThickness: FFT, frontFinCount: FFC
   } = params;
 
   const allVerts = [];
@@ -688,34 +710,31 @@ function buildHeatSink(params) {
   // Base plate: center at origin, sits at y=0..BT
   addBox(0, BT/2, 0, BW, BT, L);
 
-  // Fins: vertical fins on top of base
-  // fin pitch = FT + FG
+  // Main fins: vertical fins on top of base (front face, z = +L/2 side)
   const pitch = FT + FG;
   const totalFinWidth = FC * FT + (FC - 1) * FG;
   const finStartX = -totalFinWidth / 2 + FT / 2;
 
   for (let i = 0; i < FC; i++) {
     const fx = finStartX + i * pitch;
-    // Fin: from y=BT to y=BT+FH
-    // With draft angle, top is narrower
-    const topOffset = Math.tan(DA * Math.PI / 180) * FH;
-    const finW = FT;
-    // For simplicity, fins are boxes (draft angle approximated)
-    addBox(fx, BT + FH/2, 0, finW, FH, L);
+    addBox(fx, BT + FH/2, 0, FT, FH, L);
   }
 
-  // Side fins: on the outside of the base plate, flush with the base outer face
-  if (SF) {
-    for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < SFC; i++) {
-        // Side fin sits adjacent to the base outer face
-        // Base outer face is at x = ±halfBW
-        // Side fin inner face touches base outer face
-        const innerX = side * halfBW;
-        const sx = innerX + side * (SFT/2 + i * (SFT + FG));
-        const sideFH = FH;
-        addBox(sx, BT + sideFH/2, 0, SFT, sideFH, L);
-      }
+  // Back fins: on the back face of the base (z = -L/2 side)
+  if (BF) {
+    const backZ = -L / 2;
+    for (let i = 0; i < BFC; i++) {
+      const fz = backZ - (BFT/2 + i * (BFT + FG)); // extending backward
+      addBox(0, BT + FH/2, fz, BW, FH, BFT);
+    }
+  }
+
+  // Front fins: on the front face of the base (z = +L/2 side)
+  if (FF) {
+    const frontZ = L / 2;
+    for (let i = 0; i < FFC; i++) {
+      const fz = frontZ + (FFT/2 + i * (FFT + FG)); // extending forward
+      addBox(0, BT + FH/2, fz, BW, FH, FFT);
     }
   }
 
@@ -967,11 +986,34 @@ function getParams() {
     finGap: g('finGap'),
     finCount: g('finCount'),
     draftAngle: g('draftAngle'),
-    sideFins: document.getElementById('sideFins').checked,
-    sideFinThickness: g('sideFinThickness'),
-    sideFinCount: g('sideFinCount')
+    backFins: document.getElementById('backFins').checked,
+    backFinThickness: g('backFinThickness'),
+    backFinCount: g('backFinCount'),
+    frontFins: document.getElementById('frontFins').checked,
+    frontFinThickness: g('frontFinThickness'),
+    frontFinCount: g('frontFinCount')
   };
 }
+
+// Auto-calculate fin count from baseWidth, finThickness, finGap
+function calcFinCount() {
+  const bw = parseFloat(document.getElementById('baseWidth').value) || 0;
+  const ft = parseFloat(document.getElementById('finThickness').value) || 0;
+  const fg = parseFloat(document.getElementById('finGap').value) || 0;
+  if (bw <= 0 || ft <= 0 || fg <= 0) return 0;
+  // Fin count: N*FT + (N-1)*FG <= BaseWidth
+  // N <= (BaseWidth + FG) / (FT + FG)
+  const n = Math.floor((bw + fg) / (ft + fg));
+  return Math.max(1, n);
+}
+
+// Listen for parameter changes to auto-update fin count
+['baseWidth', 'finThickness', 'finGap'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    const n = calcFinCount();
+    document.getElementById('finCount').value = n;
+  });
+});
 
 function generate() {
   const params = getParams();
@@ -992,12 +1034,14 @@ function generate() {
     const totalH = params.baseThickness + params.finHeight;
     const finVolume = params.finCount * params.finThickness * params.finHeight * params.length / 1000;
     const baseVolume = params.baseWidth * params.baseThickness * params.length / 1000;
-    let sideVol = 0;
-    if (params.sideFins) {
-      const sfH = params.finHeight * 0.6;
-      sideVol = 2 * params.sideFinCount * params.sideFinThickness * sfH * params.length / 1000;
+    let extraVol = 0;
+    if (params.backFins) {
+      extraVol += params.backFinCount * params.baseWidth * params.finHeight * params.backFinThickness / 1000;
     }
-    const totalVol = finVolume + baseVolume + sideVol;
+    if (params.frontFins) {
+      extraVol += params.frontFinCount * params.baseWidth * params.finHeight * params.frontFinThickness / 1000;
+    }
+    const totalVol = finVolume + baseVolume + extraVol;
 
     document.getElementById('statFinCount').textContent = params.finCount;
     document.getElementById('statTotalHeight').textContent = totalH.toFixed(1);
@@ -1057,18 +1101,25 @@ function generateBatch() {
     const parts = line.split(',').map(s => s.trim());
     if (parts.length < 7) { fail++; continue; }
     try {
+      const bw = parseFloat(parts[0]);
+      const ft = parseFloat(parts[4]);
+      const fg = parseFloat(parts[5]);
+      const fc = Math.floor((bw + fg) / (ft + fg)); // auto-calc
       const params = {
-        baseWidth: parseFloat(parts[0]),
+        baseWidth: bw,
         baseThickness: parseFloat(parts[1]),
         length: parseFloat(parts[2]),
         finHeight: parseFloat(parts[3]),
-        finThickness: parseFloat(parts[4]),
-        finGap: parseFloat(parts[5]),
-        finCount: parseInt(parts[6]),
+        finThickness: ft,
+        finGap: fg,
+        finCount: Math.max(1, fc),
         draftAngle: 0,
-        sideFins: false,
-        sideFinThickness: 4,
-        sideFinCount: 1
+        backFins: false,
+        backFinThickness: 4,
+        backFinCount: 1,
+        frontFins: false,
+        frontFinThickness: 4,
+        frontFinCount: 1
       };
       const mesh = buildHeatSink(params);
       const stl = meshToBinarySTL(mesh.verts, mesh.indices);
