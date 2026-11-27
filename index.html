@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>铝挤散热片 STL 生成器</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d2e;
+    --border: #2a2d3e;
+    --text: #e0e0e8;
+    --muted: #8888a0;
+    --accent: #4a9eff;
+    --accent-hover: #6ab0ff;
+    --success: #4ade80;
+    --error: #f87171;
+    --input-bg: #12141f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 .icon { font-size: 28px; }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+    min-height: 500px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+  .param-group {
+    margin-bottom: 14px;
+  }
+  .param-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .param-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .param-row .param-group { margin-bottom: 0; }
+  input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="number"]:focus {
+    border-color: var(--accent);
+  }
+  input[type="number"]:invalid {
+    border-color: var(--error);
+  }
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 16px 0;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    width: 100%;
+    justify-content: center;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 16px;
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .preview-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    min-height: 400px;
+    position: relative;
+    overflow: hidden;
+  }
+  .preview-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+  .schematic-svg {
+    width: 100%;
+    max-width: 560px;
+  }
+  .schematic-svg text {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  }
+  .schematic-svg .dim-line {
+    stroke: #4a9eff;
+    stroke-width: 1;
+    fill: none;
+  }
+  .schematic-svg .dim-text {
+    fill: #4a9eff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .schematic-svg .dim-label {
+    fill: #8888a0;
+    font-size: 10px;
+  }
+  .schematic-svg .part-base {
+    fill: #2a3050;
+    stroke: #4a6090;
+    stroke-width: 1.5;
+  }
+  .schematic-svg .part-fin {
+    fill: #1e2540;
+    stroke: #3a5070;
+    stroke-width: 1;
+  }
+  .schematic-svg .part-sidefin {
+    fill: #252d48;
+    stroke: #4a5a80;
+    stroke-width: 1.2;
+  }
+  .schematic-svg .arrow-head {
+    fill: #4a9eff;
+  }
+  canvas#preview {
+    max-width: 100%;
+    max-height: 400px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .stat-card {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-card .value {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .stat-card .label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .actions {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #fff;
+    z-index: 100;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: #166534; }
+  .toast.error { background: #991b1b; }
+  .batch-section {
+    margin-top: 16px;
+  }
+  .batch-input {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'Consolas', monospace;
+    height: 80px;
+    resize: vertical;
+    outline: none;
+  }
+  .batch-input:focus { border-color: var(--accent); }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .toggle-row label {
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .toggle-row input[type="checkbox"] {
+    accent-color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1><span class="icon">🔧</span>铝挤散热片 STL 生成器</h1>
+  <p class="subtitle">输入参数 → 生成 3D 模型 → 导出 STL 文件，直接导入 SolidWorks</p>
+
+  <div class="layout">
+    <!-- Left: Parameters -->
+    <div class="panel">
+      <h2>参数设置（单位：mm）</h2>
+
+      <div class="param-row">
+        <div class="param-group">
+          <label>基底宽度 BaseWidth</label>
+          <input type="number" id="baseWidth" value="189" min="1" max="500" step="0.1">
+        </div>
+        <div class="param-group">
+          <label>基底厚度 BaseThickness</label>
+          <input type="number" id="baseThickness" value="7" min="0.5" max="50" step="0.1">
+        </div>
+      </div>
+
+      <div class="param-row" style="margin-top:10px;">
+        <div class="param-group">
+          <label>总长度 Length</label>
+          <input type="number" id="length" value="220" min="1" max="1000" step="0.1">
+        </div>
+        <div class="param-group">
+          <label>散热片高度 FinHeight</label>
+          <input type="number" id="finHeight" value="27" min="1" max="100" step="0.1">
+        </div>
+      </div>
+
+      <div class="param-row" style="margin-top:10px;">
+        <div class="param-group">
+          <label>散热片厚度 FinThickness</label>
+          <input type="number" id="finThickness" value="1.2" min="0.1" max="10" step="0.1">
+        </div>
+        <div class="param-group">
+          <label>散热片间距 FinGap</label>
+          <input type="number" id="finGap" value="3.5" min="0.5" max="50" step="0.1">
+        </div>
+      </div>
+
+      <div class="param-row" style="margin-top:10px;">
+        <div class="param-group">
+          <label>散热片数量 FinCount</label>
+          <input type="number" id="finCount" value="51" min="1" max="200" step="1">
+        </div>
+        <div class="param-group">
+          <label>倾角 DraftAngle (°)</label>
+          <input type="number" id="draftAngle" value="0" min="0" max="15" step="0.5">
+        </div>
+      </div>
+
+      <hr class="section-divider">
+
+      <div class="toggle-row">
+        <input type="checkbox" id="sideFins" checked>
+        <label for="sideFins">两侧大鳍片（Side Fins）</label>
+      </div>
+
+      <div class="param-row">
+        <div class="param-group">
+          <label>侧鳍厚度 SideFinThickness</label>
+          <input type="number" id="sideFinThickness" value="4" min="0.5" max="20" step="0.1">
+        </div>
+        <div class="param-group">
+          <label>侧鳍数量（每侧）</label>
+          <input type="number" id="sideFinCount" value="1" min="1" max="10" step="1">
+        </div>
+      </div>
+
+      <hr class="section-divider">
+
+      <button class="btn btn-primary" id="btnGenerate" onclick="generate()">
+        ⚡ 生成模型
+      </button>
+
+      <div class="batch-section">
+        <h2 style="margin-top:16px;">批量生成</h2>
+        <textarea class="batch-input" id="batchInput" placeholder="每行一组参数，格式：
+BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount
+189,7,220,27,1.2,3.5,51
+150,5,200,20,1.0,3.0,40
+100,4,180,15,0.8,2.5,30"></textarea>
+        <p class="hint">格式：BaseWidth,BaseThickness,Length,FinHeight,FinThickness,FinGap,FinCount<br>导出为 ZIP 包含所有 STL</p>
+        <button class="btn btn-secondary" style="margin-top:8px; width:100%; justify-content:center;" onclick="generateBatch()">
+          📦 批量生成并导出 ZIP
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Preview -->
+    <div class="panel">
+      <h2>3D 预览</h2>
+      <div class="preview-area" id="previewArea">
+        <div class="preview-placeholder" id="schematicView">
+          <svg class="schematic-svg" viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg">
+            <!-- Title -->
+            <text x="280" y="22" text-anchor="middle" fill="#8888a0" font-size="13" font-weight="600">散热片结构示意图</text>
+            <text x="280" y="38" text-anchor="middle" fill="#555570" font-size="10">侧视图（截面）</text>
+
+            <!-- === Heat sink cross-section === -->
+            <!-- Base plate -->
+            <rect x="80" y="200" width="400" height="40" rx="2" class="part-base"/>
+            <!-- Fins on top (5 representative fins) -->
+            <rect x="110" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="160" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="210" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="260" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="310" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="360" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <rect x="410" y="100" width="14" height="100" rx="1" class="part-fin"/>
+            <!-- Side fins -->
+            <rect x="55" y="140" width="18" height="60" rx="1" class="part-sidefin"/>
+            <rect x="487" y="140" width="18" height="60" rx="1" class="part-sidefin"/>
+
+            <!-- === Dimension lines === -->
+
+            <!-- FinHeight: vertical, left side -->
+            <line x1="90" y1="100" x2="90" y2="200" class="dim-line"/>
+            <line x1="85" y1="100" x2="95" y2="100" class="dim-line"/>
+            <line x1="85" y1="200" x2="95" y2="200" class="dim-line"/>
+            <!-- arrow heads -->
+            <polygon points="90,100 87,106 93,106" class="arrow-head"/>
+            <polygon points="90,200 87,194 93,194" class="arrow-head"/>
+            <text x="82" y="155" text-anchor="end" class="dim-text">27</text>
+            <text x="82" y="168" text-anchor="end" class="dim-label">FinHeight</text>
+
+            <!-- BaseThickness: vertical, right side of base -->
+            <line x1="495" y1="200" x2="495" y2="240" class="dim-line"/>
+            <line x1="490" y1="200" x2="500" y2="200" class="dim-line"/>
+            <line x1="490" y1="240" x2="500" y2="240" class="dim-line"/>
+            <polygon points="495,200 492,206 498,206" class="arrow-head"/>
+            <polygon points="495,240 492,234 498,234" class="arrow-head"/>
+            <text x="505" y="218" class="dim-text">7</text>
+            <text x="505" y="231" class="dim-label">BaseThk</text>
+
+            <!-- BaseWidth: horizontal, below base -->
+            <line x1="80" y1="265" x2="480" y2="265" class="dim-line"/>
+            <line x1="80" y1="242" x2="80" y2="270" class="dim-line"/>
+            <line x1="480" y1="242" x2="480" y2="270" class="dim-line"/>
+            <polygon points="80,265 86,262 86,268" class="arrow-head"/>
+            <polygon points="480,265 474,262 474,268" class="arrow-head"/>
+            <text x="280" y="282" text-anchor="middle" class="dim-text">189</text>
+            <text x="280" y="295" text-anchor="middle" class="dim-label">BaseWidth</text>
+
+            <!-- FinThickness: horizontal, top of a fin -->
+            <line x1="110" y1="85" x2="124" y2="85" class="dim-line"/>
+            <line x1="110" y1="96" x2="110" y2="90" class="dim-line"/>
+            <line x1="124" y1="96" x2="124" y2="90" class="dim-line"/>
+            <polygon points="110,85 116,82 116,88" class="arrow-head"/>
+            <polygon points="124,85 118,82 118,88" class="arrow-head"/>
+            <text x="134" y="82" class="dim-text">1.2</text>
+            <text x="134" y="95" class="dim-label">FinThk</text>
+
+            <!-- FinGap: horizontal between two fins -->
+            <line x1="124" y1="70" x2="160" y2="70" class="dim-line"/>
+            <line x1="124" y1="78" x2="124" y2="74" class="dim-line"/>
+            <line x1="160" y1="78" x2="160" y2="74" class="dim-line"/>
+            <polygon points="124,70 130,67 130,73" class="arrow-head"/>
+            <polygon points="160,70 154,67 154,73" class="arrow-head"/>
+            <text x="142" y="62" text-anchor="middle" class="dim-text">3.5</text>
+            <text x="142" y="55" text-anchor="middle" class="dim-label">FinGap</text>
+
+            <!-- FinCount: bracket spanning all fins -->
+            <line x1="110" y1="45" x2="424" y2="45" class="dim-line" stroke-dasharray="4,3"/>
+            <line x1="110" y1="50" x2="110" y2="40" class="dim-line"/>
+            <line x1="424" y1="50" x2="424" y2="40" class="dim-line"/>
+            <text x="267" y="38" text-anchor="middle" class="dim-text">51 片</text>
+            <text x="267" y="52" text-anchor="middle" class="dim-label">FinCount</text>
+
+            <!-- SideFinThickness: vertical, far left -->
+            <line x1="35" y1="140" x2="35" y2="200" class="dim-line"/>
+            <line x1="30" y1="140" x2="40" y2="140" class="dim-line"/>
+            <line x1="30" y1="200" x2="40" y2="200" class="dim-line"/>
+            <polygon points="35,140 32,146 38,146" class="arrow-head"/>
+            <polygon points="35,200 32,194 38,194" class="arrow-head"/>
+            <text x="28" y="168" text-anchor="end" class="dim-text">4</text>
+            <text x="28" y="181" text-anchor="end" class="dim-label">SideFinThk</text>
+
+            <!-- Length annotation (arrow along the base, front face) -->
+            <line x1="80" y1="320" x2="480" y2="320" class="dim-line" stroke-dasharray="4,3"/>
+            <polygon points="80,320 88,316 88,324" class="arrow-head"/>
+            <polygon points="480,320 472,316 472,324" class="arrow-head"/>
+            <text x="280" y="338" text-anchor="middle" class="dim-text">220</text>
+            <text x="280" y="352" text-anchor="middle" class="dim-label">Length（沿挤出方向）</text>
+
+            <!-- Draft angle annotation -->
+            <text x="460" y="120" text-anchor="start" class="dim-label">DraftAngle</text>
+            <text x="460" y="132" text-anchor="start" class="dim-label">（鳍片倾角，默认0°）</text>
+            <line x1="424" y1="100" x2="435" y2="115" class="dim-line" stroke-dasharray="2,2"/>
+            <path d="M 424,100 A 15,15 0 0,1 424,115" class="dim-line" fill="none" stroke-dasharray="2,2"/>
+
+            <!-- Legend -->
+            <rect x="80" y="370" width="14" height="10" class="part-base"/>
+            <text x="100" y="379" fill="#8888a0" font-size="10">基底 (Base)</text>
+            <rect x="180" y="370" width="14" height="10" class="part-fin"/>
+            <text x="200" y="379" fill="#8888a0" font-size="10">散热鳍片 (Fin)</text>
+            <rect x="310" y="370" width="14" height="10" class="part-sidefin"/>
+            <text x="330" y="379" fill="#8888a0" font-size="10">侧鳍片 (Side Fin)</text>
+          </svg>
+          <p style="color:#555570; font-size:11px; margin-top:12px; text-align:center;">
+            输入左侧参数 → 点击「生成模型」→ 3D 预览 → 导出 STL
+          </p>
+        </div>
+      </div>
+      <div class="stats" id="stats" style="display:none;">
+        <div class="stat-card">
+          <div class="value" id="statFinCount">-</div>
+          <div class="label">散热片数量</div>
+        </div>
+        <div class="stat-card">
+          <div class="value" id="statTotalHeight">-</div>
+          <div class="label">总高度 (mm)</div>
+        </div>
+        <div class="stat-card">
+          <div class="value" id="statVolume">-</div>
+          <div class="label">体积 (cm³)</div>
+        </div>
+      </div>
+      <div class="actions" id="actions" style="display:none;">
+        <button class="btn btn-primary" style="width:auto;" onclick="exportSTL()">
+          💾 导出 STL
+        </button>
+        <button class="btn btn-secondary" onclick="showSchematic()">
+          📋 示意图
+        </button>
+        <button class="btn btn-secondary" onclick="resetView()">
+          🔄 重置视角
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── 3D rendering (raw WebGL, no external libs) ──
+let gl, canvas, program, vBuffer, iBuffer;
+let currentMesh = null;
+let cameraAngleX = 0.4, cameraAngleY = 0.7, cameraDist = 300;
+let isDragging = false, lastMX = 0, lastMY = 0;
+
+function initGL() {
+  canvas = document.createElement('canvas');
+  canvas.id = 'preview';
+  canvas.width = 600;
+  canvas.height = 400;
+  const area = document.getElementById('previewArea');
+  // Hide schematic, show canvas
+  const schematic = document.getElementById('schematicView');
+  if (schematic) schematic.style.display = 'none';
+  area.appendChild(canvas);
+  gl = canvas.getContext('webgl', { antialias: true });
+  if (!gl) { showToast('WebGL not supported', 'error'); return false; }
+
+  const vsSource = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    varying vec3 vNorm;
+    varying vec3 vPos;
+    void main() {
+      vNorm = mat3(uModel) * aNorm;
+      vPos = (uModel * vec4(aPos,1.0)).xyz;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `;
+  const fsSource = `
+    precision mediump float;
+    varying vec3 vNorm;
+    varying vec3 vPos;
+    void main() {
+      vec3 n = normalize(vNorm);
+      vec3 lightDir = normalize(vec3(0.5, 0.8, 0.6));
+      float diff = max(dot(n, lightDir), 0.0);
+      float ambient = 0.35;
+      vec3 color = vec3(0.75, 0.78, 0.82);
+      vec3 final = color * (ambient + diff * 0.65);
+      // Edge highlight
+      float edge = 1.0 - abs(dot(n, vec3(0.0,0.0,1.0)));
+      final += vec3(0.05) * pow(edge, 8.0);
+      gl_FragColor = vec4(final, 1.0);
+    }
+  `;
+
+  function makeShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  }
+  const vs = makeShader(gl.VERTEX_SHADER, vsSource);
+  const fs = makeShader(gl.FRAGMENT_SHADER, fsSource);
+  if (!vs || !fs) return false;
+
+  program = gl.createProgram();
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(program));
+    return false;
+  }
+  gl.useProgram(program);
+
+  vBuffer = gl.createBuffer();
+  iBuffer = gl.createBuffer();
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0.059, 0.067, 0.094, 1.0);
+
+  canvas.addEventListener('mousedown', e => {
+    isDragging = true;
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastMX;
+    const dy = e.clientY - lastMY;
+    cameraAngleY += dx * 0.01;
+    cameraAngleX += dy * 0.01;
+    cameraAngleX = Math.max(-Math.PI*0.9, Math.min(Math.PI*0.9, cameraAngleX));
+    lastMX = e.clientX; lastMY = e.clientY;
+    if (currentMesh) draw();
+  });
+  window.addEventListener('mouseup', () => isDragging = false);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    cameraDist *= (1 + e.deltaY * 0.001);
+    cameraDist = Math.max(50, Math.min(1000, cameraDist));
+    if (currentMesh) draw();
+  }, { passive: false });
+
+  return true;
+}
+
+// ── Box mesh generation ──
+function makeBox(x, y, z, w, h, d) {
+  // returns { verts: Float32Array, indices: Uint16Array }
+  const hw = w/2, hh = h/2, hd = d/2;
+  const cx = x, cy = y, cz = z;
+  const corners = [
+    [cx-hw, cy-hh, cz-hd], [cx+hw, cy-hh, cz-hd],
+    [cx+hw, cy+hh, cz-hd], [cx-hw, cy+hh, cz-hd],
+    [cx-hw, cy-hh, cz+hd], [cx+hw, cy-hh, cz+hd],
+    [cx+hw, cy+hh, cz+hd], [cx-hw, cy+hh, cz+hd],
+  ];
+  const faces = [
+    // each face: [i0,i1,i2,i3, normal]
+    [0,1,2,3, [0,0,-1]],  // back
+    [5,4,7,6, [0,0, 1]],  // front
+    [4,0,3,7, [-1,0,0]],  // left
+    [1,5,6,2, [1,0,0]],   // right
+    [3,2,6,7, [0,1,0]],   // top
+    [4,5,1,0, [0,-1,0]],  // bottom
+  ];
+  const verts = [];
+  const indices = [];
+  let vi = 0;
+  for (const [i0,i1,i2,i3, n] of faces) {
+    const v0 = corners[i0], v1 = corners[i1], v2 = corners[i2], v3 = corners[i3];
+    // two triangles: v0,v1,v2 and v0,v2,v3
+    verts.push(...v0, ...n, ...v1, ...n, ...v2, ...n, ...v0, ...n, ...v2, ...n, ...v3, ...n);
+    indices.push(vi, vi+1, vi+2, vi, vi+2, vi+3);
+    vi += 4;
+  }
+  return { verts: new Float32Array(verts), indices: new Uint16Array(indices) };
+}
+
+// ── Build heat sink mesh ──
+function buildHeatSink(params) {
+  const {
+    baseWidth: BW, baseThickness: BT, length: L,
+    finHeight: FH, finThickness: FT, finGap: FG, finCount: FC,
+    draftAngle: DA, sideFins: SF, sideFinThickness: SFT, sideFinCount: SFC
+  } = params;
+
+  const allVerts = [];
+  const allIndices = [];
+  let offset = 0;
+
+  function addBox(x, y, z, w, h, d) {
+    const box = makeBox(x, y, z, w, h, d);
+    for (let i = 0; i < box.indices.length; i++) {
+      allIndices.push(box.indices[i] + offset);
+    }
+    allVerts.push(...Array.from(box.verts));
+    offset += box.indices.length * 2; // 2 verts per index
+  }
+
+  const halfL = L / 2;
+  const halfBW = BW / 2;
+
+  // Base plate: center at origin, sits at y=0..BT
+  addBox(0, BT/2, 0, BW, BT, L);
+
+  // Fins: vertical fins on top of base
+  // fin pitch = FT + FG
+  const pitch = FT + FG;
+  const totalFinWidth = FC * FT + (FC - 1) * FG;
+  const finStartX = -totalFinWidth / 2 + FT / 2;
+
+  for (let i = 0; i < FC; i++) {
+    const fx = finStartX + i * pitch;
+    // Fin: from y=BT to y=BT+FH
+    // With draft angle, top is narrower
+    const topOffset = Math.tan(DA * Math.PI / 180) * FH;
+    const finW = FT;
+    // For simplicity, fins are boxes (draft angle approximated)
+    addBox(fx, BT + FH/2, 0, finW, FH, L);
+  }
+
+  // Side fins: on the outside of the base plate, flush with the base outer face
+  if (SF) {
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < SFC; i++) {
+        // Side fin sits adjacent to the base outer face
+        // Base outer face is at x = ±halfBW
+        // Side fin inner face touches base outer face
+        const innerX = side * halfBW;
+        const sx = innerX + side * (SFT/2 + i * (SFT + FG));
+        const sideFH = FH;
+        addBox(sx, BT + sideFH/2, 0, SFT, sideFH, L);
+      }
+    }
+  }
+
+  return {
+    verts: new Float32Array(allVerts),
+    indices: new Uint32Array(allIndices)
+  };
+}
+
+// ── Matrix math ──
+function mat4Perspective(fov, aspect, near, far) {
+  const f = 1 / Math.tan(fov / 2);
+  const nf = 1 / (near - far);
+  const m = new Float32Array(16);
+  m[0] = f / aspect;
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = 2 * far * near * nf;
+  return m;
+}
+
+function mat4LookAt(eye, center, up) {
+  const z = [eye[0]-center[0], eye[1]-center[1], eye[2]-center[2]];
+  let len = Math.sqrt(z[0]**2+z[1]**2+z[2]**2);
+  z[0]/=len; z[1]/=len; z[2]/=len;
+  const x = [up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]];
+  len = Math.sqrt(x[0]**2+x[1]**2+x[2]**2);
+  x[0]/=len; x[1]/=len; x[2]/=len;
+  const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+  const m = new Float32Array(16);
+  m[0]=x[0]; m[1]=y[0]; m[2]=z[0]; m[3]=0;
+  m[4]=x[1]; m[5]=y[1]; m[6]=z[1]; m[7]=0;
+  m[8]=x[2]; m[9]=y[2]; m[10]=z[2]; m[11]=0;
+  m[12]=-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]);
+  m[13]=-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]);
+  m[14]=-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]);
+  m[15]=1;
+  return m;
+}
+
+function mat4Multiply(a, b) {
+  const r = new Float32Array(16);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++)
+        s += a[k*4+j] * b[i*4+k];
+      r[i*4+j] = s;
+    }
+  return r;
+}
+
+function mat4Identity() {
+  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+}
+
+// ── Draw ──
+function draw() {
+  if (!gl || !currentMesh) return;
+  const { verts, indices } = currentMesh;
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  const aspect = canvas.width / canvas.height;
+  const proj = mat4Perspective(Math.PI/4, aspect, 1, 2000);
+
+  const ex = Math.sin(cameraAngleY) * Math.cos(cameraAngleX) * cameraDist;
+  const ey = Math.sin(cameraAngleX) * cameraDist + 20;
+  const ez = Math.cos(cameraAngleY) * Math.cos(cameraAngleX) * cameraDist;
+  const view = mat4LookAt([ex, ey, ez], [0, 15, 0], [0, 1, 0]);
+  const model = mat4Identity();
+  const mvp = mat4Multiply(proj, mat4Multiply(view, model));
+
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, 'uMVP'), false, mvp);
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, 'uModel'), false, model);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, vBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+  const posLoc = gl.getAttribLocation(program, 'aPos');
+  const normLoc = gl.getAttribLocation(program, 'aNorm');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(normLoc);
+  gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 24, 12);
+
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+
+  // Need EXT_texture_buffer or ANGLE extension for 32-bit indices
+  const ext = gl.getExtension('OES_element_index_uint');
+  if (!ext) {
+    console.warn('OES_element_index_uint not supported, falling back to 16-bit');
+  }
+  const idxType = ext ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+  gl.drawElements(gl.TRIANGLES, indices.length, idxType, 0);
+}
+
+// ── STL Export (binary) ──
+function meshToBinarySTL(verts, indices) {
+  // Binary STL: 80-byte header, 4-byte triangle count, then per triangle:
+  // 12-byte normal, 36-byte vertices, 2-byte attribute
+  const triCount = indices.length / 3;
+  const buffer = new ArrayBuffer(84 + triCount * 50);
+  const dv = new DataView(buffer);
+
+  // header: zeros
+  for (let i = 0; i < 80; i++) dv.setUint8(i, 0);
+  dv.setUint32(80, triCount, true);
+
+  let off = 84;
+  for (let t = 0; t < triCount; t++) {
+    const i0 = indices[t*3] * 3;
+    const i1 = indices[t*3+1] * 3;
+    const i2 = indices[t*3+2] * 3;
+
+    const v0 = [verts[i0], verts[i0+1], verts[i0+2]];
+    const v1 = [verts[i1], verts[i1+1], verts[i1+2]];
+    const v2 = [verts[i2], verts[i2+1], verts[i2+2]];
+
+    // normal
+    const e1 = [v1[0]-v0[0], v1[1]-v0[1], v1[2]-v0[2]];
+    const e2 = [v2[0]-v0[0], v2[1]-v0[1], v2[2]-v0[2]];
+    let nx = e1[1]*e2[2]-e1[2]*e2[1];
+    let ny = e1[2]*e2[0]-e1[0]*e2[2];
+    let nz = e1[0]*e2[1]-e1[1]*e2[0];
+    const nl = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;
+    nx/=nl; ny/=nl; nz/=nl;
+
+    dv.setFloat32(off, nx, true); off += 4;
+    dv.setFloat32(off, ny, true); off += 4;
+    dv.setFloat32(off, nz, true); off += 4;
+
+    for (const v of [v0, v1, v2]) {
+      dv.setFloat32(off, v[0], true); off += 4;
+      dv.setFloat32(off, v[1], true); off += 4;
+      dv.setFloat32(off, v[2], true); off += 4;
+    }
+    dv.setUint16(off, 0, true); off += 2;
+  }
+  return buffer;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── ZIP export (simple, no compression) ──
+function createZip(files) {
+  // files: [{name, data(Uint8Array)}]
+  const crcTable = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++)
+      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[n] = c;
+  }
+  function crc32(data) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++)
+      c = crcTable[(c ^ data[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) | 0;
+  }
+
+  const parts = [];
+  const centralDir = [];
+  let offset = 0;
+
+  for (const f of files) {
+    const nameBytes = new TextEncoder().encode(f.name);
+    const crc = crc32(f.data);
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const dv = new DataView(localHeader.buffer);
+    dv.setUint32(0, 0x04034b50, true);   // signature
+    dv.setUint16(4, 20, true);             // version
+    dv.setUint16(6, 0, true);              // flags
+    dv.setUint16(8, 0, true);              // compression: store
+    dv.setUint16(10, 0, true);             // time
+    dv.setUint16(12, 0, true);             // date
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, f.data.length, true);
+    dv.setUint32(22, f.data.length, true);
+    dv.setUint16(26, nameBytes.length, true);
+    dv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+    parts.push(localHeader, f.data);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(cd.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint16(8, 0, true);
+    cdv.setUint16(10, 0, true);
+    cdv.setUint16(12, 0, true);
+    cdv.setUint16(14, 0, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, f.data.length, true);
+    cdv.setUint32(24, f.data.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    centralDir.push(cd);
+
+    offset += localHeader.length + f.data.length;
+  }
+
+  const cdSize = centralDir.reduce((s, c) => s + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const eov = new DataView(eocd.buffer);
+  eov.setUint32(0, 0x06054b50, true);
+  eov.setUint16(8, files.length, true);
+  eov.setUint16(10, files.length, true);
+  eov.setUint32(12, cdSize, true);
+  eov.setUint32(16, offset, true);
+
+  const totalSize = offset + cdSize + 22;
+  const zip = new Uint8Array(totalSize);
+  let p = 0;
+  for (const part of parts) { zip.set(part, p); p += part.length; }
+  for (const cd of centralDir) { zip.set(cd, p); p += cd.length; }
+  zip.set(eocd, p);
+
+  return new Blob([zip], { type: 'application/zip' });
+}
+
+// ── UI ──
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function getParams() {
+  const g = id => parseFloat(document.getElementById(id).value);
+  return {
+    baseWidth: g('baseWidth'),
+    baseThickness: g('baseThickness'),
+    length: g('length'),
+    finHeight: g('finHeight'),
+    finThickness: g('finThickness'),
+    finGap: g('finGap'),
+    finCount: g('finCount'),
+    draftAngle: g('draftAngle'),
+    sideFins: document.getElementById('sideFins').checked,
+    sideFinThickness: g('sideFinThickness'),
+    sideFinCount: g('sideFinCount')
+  };
+}
+
+function generate() {
+  const params = getParams();
+  if (params.finCount < 1 || params.baseWidth < 1) {
+    showToast('参数无效', 'error');
+    return;
+  }
+
+  try {
+    if (!gl) {
+      if (!initGL()) return;
+    }
+
+    currentMesh = buildHeatSink(params);
+    draw();
+
+    // Stats
+    const totalH = params.baseThickness + params.finHeight;
+    const finVolume = params.finCount * params.finThickness * params.finHeight * params.length / 1000;
+    const baseVolume = params.baseWidth * params.baseThickness * params.length / 1000;
+    let sideVol = 0;
+    if (params.sideFins) {
+      const sfH = params.finHeight * 0.6;
+      sideVol = 2 * params.sideFinCount * params.sideFinThickness * sfH * params.length / 1000;
+    }
+    const totalVol = finVolume + baseVolume + sideVol;
+
+    document.getElementById('statFinCount').textContent = params.finCount;
+    document.getElementById('statTotalHeight').textContent = totalH.toFixed(1);
+    document.getElementById('statVolume').textContent = totalVol.toFixed(1);
+    document.getElementById('stats').style.display = 'grid';
+    document.getElementById('actions').style.display = 'flex';
+
+    showToast('模型生成成功');
+  } catch (e) {
+    console.error(e);
+    showToast('生成失败: ' + e.message, 'error');
+  }
+}
+
+function exportSTL() {
+  if (!currentMesh) { showToast('请先生成模型', 'error'); return; }
+  const stl = meshToBinarySTL(currentMesh.verts, currentMesh.indices);
+  const params = getParams();
+  const name = `heatsink_${params.baseWidth}x${params.finHeight}x${params.finCount}f.stl`;
+  downloadBlob(new Blob([stl], { type: 'application/octet-stream' }), name);
+  showToast('STL 已导出');
+}
+
+function resetView() {
+  cameraAngleX = 0.4;
+  cameraAngleY = 0.7;
+  cameraDist = 300;
+  if (currentMesh) draw();
+  // Toggle back to schematic if no mesh
+  if (!currentMesh) {
+    const schematic = document.getElementById('schematicView');
+    const cv = document.getElementById('preview');
+    if (schematic && cv) {
+      schematic.style.display = '';
+      cv.style.display = 'none';
+    }
+  }
+}
+
+function showSchematic() {
+  const schematic = document.getElementById('schematicView');
+  const cv = document.getElementById('preview');
+  if (schematic && cv) {
+    schematic.style.display = '';
+    cv.style.display = 'none';
+  }
+}
+
+function generateBatch() {
+  const lines = document.getElementById('batchInput').value.trim().split('\n').filter(l => l.trim());
+  if (lines.length === 0) { showToast('请输入参数', 'error'); return; }
+
+  const files = [];
+  let ok = 0, fail = 0;
+
+  for (const line of lines) {
+    const parts = line.split(',').map(s => s.trim());
+    if (parts.length < 7) { fail++; continue; }
+    try {
+      const params = {
+        baseWidth: parseFloat(parts[0]),
+        baseThickness: parseFloat(parts[1]),
+        length: parseFloat(parts[2]),
+        finHeight: parseFloat(parts[3]),
+        finThickness: parseFloat(parts[4]),
+        finGap: parseFloat(parts[5]),
+        finCount: parseInt(parts[6]),
+        draftAngle: 0,
+        sideFins: false,
+        sideFinThickness: 4,
+        sideFinCount: 1
+      };
+      const mesh = buildHeatSink(params);
+      const stl = meshToBinarySTL(mesh.verts, mesh.indices);
+      const name = `heatsink_${params.baseWidth}x${params.finHeight}x${params.finCount}f.stl`;
+      files.push({ name, data: new Uint8Array(stl) });
+      ok++;
+    } catch (e) {
+      fail++;
+    }
+  }
+
+  if (files.length > 0) {
+    const zip = createZip(files);
+    downloadBlob(zip, 'heatsinks_batch.zip');
+    showToast(`已导出 ${ok} 个 STL（失败 ${fail}）`);
+  } else {
+    showToast('没有成功生成任何模型', 'error');
+  }
+}
+</script>
+</body>
+</html>
