@@ -100,7 +100,7 @@
     <div class="panel-pad">
       <h2>参数输入</h2>
       <div class="fields">
-        <div class="field"><label><b>BaseDepth</b> 底板长度</label>
+        <div class="field"><label><b>BaseDepth</b> 深度</label>
           <div class="inputwrap"><input id="BD" type="number" step="0.1" value="189"><span class="unit">mm</span></div></div>
         <div class="field"><label><b>BaseThickness</b> 底板厚度</label>
           <div class="inputwrap"><input id="BT" type="number" step="0.1" value="7"><span class="unit">mm</span></div></div>
@@ -108,22 +108,22 @@
           <div class="inputwrap"><input id="W" type="number" step="0.1" value="185"><span class="unit">mm</span></div></div>
         <div class="field"><label><b>FinHeight</b> 齿高</label>
           <div class="inputwrap"><input id="FH" type="number" step="0.1" value="27"><span class="unit">mm</span></div></div>
-        <div class="field"><label><b>FinThickness</b> 齿底厚</label>
+        <div class="field"><label><b>FinThickness</b> 齿厚</label>
           <div class="inputwrap"><input id="FT" type="number" step="0.05" value="1.2"><span class="unit">mm</span></div></div>
-        <div class="field"><label><b>FinGap</b> 齿脚净距</label>
+        <div class="field"><label><b>FinGap</b> 齿间距</label>
           <div class="inputwrap"><input id="FG" type="number" step="0.05" value="2.5"><span class="unit">mm</span></div></div>
         <div class="field"><label><b>DraftAngle</b> 拔模角</label>
           <div class="inputwrap"><input id="DA" type="number" step="0.01" value="89.5"><span class="unit">°</span></div></div>
-        <div class="field"><label>RWidth 起始值</label>
+        <div class="field"><label>RWidth 尾齿厚起始值</label>
           <div class="inputwrap"><input id="RW0" type="number" step="0.1" value="4"><span class="unit">mm</span></div></div>
       </div>
 
       <h2 style="margin-top:16px">计算结果</h2>
       <div class="results">
         <div class="kv"><span>FinCount 齿数</span><strong id="oN">–<small> 齿</small></strong></div>
-        <div class="kv"><span>RWidth 实际</span><strong id="oRW">–<small> mm</small></strong></div>
-        <div class="kv"><span>FWidth 端部封条</span><strong id="oFW">–<small> mm</small></strong></div>
-        <div class="kv"><span>齿距 FinThickness+FinGap</span><strong id="oP">–<small> mm</small></strong></div>
+        <div class="kv"><span>RWidth 尾齿厚实际值</span><strong id="oRW">–<small> mm</small></strong></div>
+        <div class="kv"><span>FWidth 前齿厚</span><strong id="oFW">–<small> mm</small></strong></div>
+        <div class="kv"><span>Pitch FinThickness+FinGap</span><strong id="oP">–<small> mm</small></strong></div>
         <div class="kv"><span>齿顶宽</span><strong id="oTW">–<small> mm</small></strong></div>
         <div class="kv"><span>估算体积</span><strong id="oV">–<small> cm³</small></strong></div>
       </div>
@@ -138,7 +138,7 @@
       </div>
 
       <p class="note">
-        端部剩余宽度 FWidth = BaseDepth − (RWidth + FinGap + 齿距 × FinCount)；不足 2 mm 时自动缩小 RWidth，令 FWidth = 2 mm。
+        前齿厚 FWidth = BaseDepth − (RWidth + FinGap + Pitch × FinCount)；不足 2 mm 时自动缩小 RWidth，令 FWidth = 2 mm。
         齿截面按 DraftAngle 向内收 <span id="offTip">0.236</span> mm。
         <br><b>STEP</b>：真实平面实体（52 个闭合实体，SolidWorks 直接打开即可测体积 / 做特征）。
         <b>STL</b>：三角网格，给打印与渲染。
@@ -172,7 +172,7 @@ function compute(){
   if (BD <= 0 || BT <= 0 || W <= 0) warn.push('底板长度 / 厚度 / 总宽必须为正值。');
   if (FH <= 0 || FT <= 0 || FG <= 0) warn.push('齿高 / 齿底厚 / 齿脚净距必须为正值。');
   if (!(DA > 45 && DA < 90)) warn.push('DraftAngle 必须在 45° ~ 90° 之间（不含端点）。');
-  if (RW <= 0) warn.push('RWidth 起始值必须为正值。');
+  if (RW <= 0) warn.push('RWidth 尾齿厚起始值必须为正值。');
 
   var off = FH / Math.tan(DA * Math.PI / 180);   // 单侧内收量
   var pitch = FT + FG;
@@ -188,7 +188,7 @@ function compute(){
     FW = BD - (RW + FG + pitch * N);
     shrunk = true;
   }
-  if (FW < 0) warn.push('参数过紧：端部封条宽度为负，请加大 BaseDepth 或减小齿距。');
+  if (FW < 0) warn.push('参数过紧：前齿厚为负，请加大 BaseDepth 或减小 Pitch。');
 
   var topW = FT - 2 * off;                        // 齿顶宽
   if (topW < 0.3) warn.push('齿顶宽仅 ' + topW.toFixed(3) + ' mm，DraftAngle 过大或齿底厚过小。');
@@ -518,39 +518,102 @@ function fmtNum(v){ return String(Math.round(v * 100) / 100); }
 
 function drawDims(P){
   if (!dimsOn || !P || !bbox) return;
-  var dd = dpr, cx0 = cv.width / 2, cy0 = cv.height / 2;
-  var OFF = 22 * dd;
+  var dd = dpr, cX = cv.width / 2, cY = cv.height / 2;
+
+  // 模型在屏幕上的轮廓（8 个角点投影 + 凸包），用来把标签推到空白处
+  var sMn = [1e9, 1e9], sMx = [-1e9, -1e9], i, s, pts8 = [];
+  for (i = 0; i < 8; i++){
+    s = project([(i & 1) ? P.BD : 0, (i & 2) ? (P.BT + P.FH) : 0, (i & 4) ? P.W : 0]);
+    pts8.push(s);
+    if (s.x < sMn[0]) sMn[0] = s.x;
+    if (s.x > sMx[0]) sMx[0] = s.x;
+    if (s.y < sMn[1]) sMn[1] = s.y;
+    if (s.y > sMx[1]) sMx[1] = s.y;
+  }
+  var pad = 12 * dd;
+  var hull = hullOf(pts8);
+
+  var xMid = P.RW + P.FG + Math.floor(P.N / 2) * P.pitch;
 
   var items = [
-    {a:[0, 0, 0],            b:[P.BD, 0, 0],          label:'BaseDepth ' + fmtNum(P.BD) + ' mm'},
-    {a:[0, 0, 0],            b:[0, 0, P.W],           label:'Width ' + fmtNum(P.W) + ' mm'},
-    {a:[P.BD, P.BT, 0],      b:[P.BD, 0, 0],          label:'BaseThickness ' + fmtNum(P.BT) + ' mm'},
-    {a:[0, P.BT + P.FH, 0],  b:[0, P.BT, 0],          label:'FinHeight ' + fmtNum(P.FH) + ' mm'}
+    {p:[P.BD * 0.5, 0, 0],                     t:'BaseDepth ' + fmtNum(P.BD) + ' mm', zone:[0.86, 0.16]},
+    {p:[0, 0, P.W * 0.5],                      t:'Width ' + fmtNum(P.W) + ' mm'},
+    {p:[P.BD, P.BT * 0.5, 0],                  t:'BaseThickness ' + fmtNum(P.BT) + ' mm'},
+    {p:[0, P.BT + P.FH * 0.6, 0],              t:'FinHeight ' + fmtNum(P.FH) + ' mm'},
+    {p:[xMid + P.FT * 0.5, P.BT, 0],           t:'FinThickness ' + fmtNum(P.FT) + ' mm', zone:[0.86, 0.245]},
+    {p:[xMid + P.FT + P.FG * 0.5, P.BT, 0],    t:'FinGap ' + fmtNum(P.FG) + ' mm',      zone:[0.86, 0.325]}
   ];
 
   items.forEach(function(it){
-    var A = project(it.a), B = project(it.b);
-    var dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
-    if (L < 8) return;
-    var ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-    var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
-    if ((mx - cx0) * nx + (my - cy0) * ny < 0){ nx = -nx; ny = -ny; }
+    var A = project(it.p), tx, ty, mode;
 
-    var A2 = {x:A.x + nx*OFF, y:A.y + ny*OFF}, B2 = {x:B.x + nx*OFF, y:B.y + ny*OFF};
+    if (it.zone){
+      // 固定落位（避免叠字）：标签放指定位置，箭头直接指向几何点
+      tx = Math.min(Math.max(it.zone[0] * cv.width, 90 * dd), cv.width - 90 * dd);
+      ty = Math.min(Math.max(it.zone[1] * cv.height, 18 * dd), cv.height - 22 * dd);
+      mode = 'center';
+    } else {
+      A = closestOnPoly(A, hull);
+      var dx = A.x - cX, dy = A.y - cY, L = Math.hypot(dx, dy) || 1;
+      var ux0 = dx / L, uy0 = dy / L;
 
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(35,63,92,.32)'; ctx.lineWidth = 1 * dd;
-    seg(A.x, A.y, A2.x, A2.y); seg(B.x, B.y, B2.x, B2.y);
+      // 顺着向外方向走到轮廓之外
+      var t = 26 * dd, guard = 0, qx, qy;
+      while (guard++ < 40){
+        qx = A.x + ux0 * t; qy = A.y + uy0 * t;
+        if (qx < sMn[0] - pad || qx > sMx[0] + pad || qy < sMn[1] - pad || qy > sMx[1] + pad) break;
+        t += 12 * dd;
+      }
+      t += (it.stag || 0) * 22 * dd;
+      tx = Math.min(Math.max(A.x + ux0 * t, 70 * dd), cv.width - 70 * dd);
+      ty = Math.min(Math.max(A.y + uy0 * t, 18 * dd), cv.height - 22 * dd);
+      mode = ux0 >= 0 ? 'right' : 'left';
+    }
 
-    ctx.strokeStyle = 'rgba(20,46,76,.82)'; ctx.lineWidth = 1.2 * dd;
-    seg(A2.x, A2.y, B2.x, B2.y);
+    var ddx = A.x - tx, ddy = A.y - ty, DL = Math.hypot(ddx, ddy) || 1;
+    var ux = ddx / DL, uy = ddy / DL;
 
-    ctx.fillStyle = 'rgba(20,46,76,.85)';
-    arrow(A2.x, A2.y, ux, uy, 5.4 * dd);
-    arrow(B2.x, B2.y, -ux, -uy, 5.4 * dd);
+    // 引线 + 箭头（箭头尖落在被标注的几何点上）
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(22,48,78,.68)'; ctx.lineWidth = 1.2 * dd;
+    seg(A.x, A.y, tx, ty);
 
-    drawLabel(mx + nx * OFF + nx * 13 * dd, my + ny * OFF + ny * 13 * dd, it.label);
+    ctx.fillStyle = 'rgba(22,48,78,.9)';
+    arrow(A.x, A.y, ux, uy, 6 * dd);
+
+    drawLabel(tx, ty, it.t, mode);
   });
+}
+
+function hullOf(pts){
+  var p = pts.slice().sort(function(a, b){ return a.x - b.x || a.y - b.y; });
+  function cz(o, a, b){ return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
+  var lo = [], up = [], i;
+  for (i = 0; i < p.length; i++){
+    while (lo.length >= 2 && cz(lo[lo.length-2], lo[lo.length-1], p[i]) <= 0) lo.pop();
+    lo.push(p[i]);
+  }
+  for (i = p.length - 1; i >= 0; i--){
+    while (up.length >= 2 && cz(up[up.length-2], up[up.length-1], p[i]) <= 0) up.pop();
+    up.push(p[i]);
+  }
+  lo.pop(); up.pop();
+  return lo.concat(up);
+}
+
+function closestOnPoly(pt, poly){
+  var best = pt, bd = 1e9, i;
+  for (i = 0; i < poly.length; i++){
+    var a = poly[i], b = poly[(i + 1) % poly.length];
+    var abx = b.x - a.x, aby = b.y - a.y;
+    var L2 = abx * abx + aby * aby || 1;
+    var t = ((pt.x - a.x) * abx + (pt.y - a.y) * aby) / L2;
+    t = Math.max(0, Math.min(1, t));
+    var qx = a.x + abx * t, qy = a.y + aby * t;
+    var d = (pt.x - qx) * (pt.x - qx) + (pt.y - qy) * (pt.y - qy);
+    if (d < bd){ bd = d; best = {x:qx, y:qy}; }
+  }
+  return best;
 }
 
 function seg(x1, y1, x2, y2){
@@ -558,7 +621,7 @@ function seg(x1, y1, x2, y2){
 }
 
 function arrow(x, y, ux, uy, s){
-  var wx = -uy * s * 0.40, wy = ux * s * 0.40;
+  var wx = -uy * s * 0.42, wy = ux * s * 0.42;
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(x - ux * s + wx, y - uy * s + wy);
@@ -566,16 +629,17 @@ function arrow(x, y, ux, uy, s){
   ctx.closePath(); ctx.fill();
 }
 
-function drawLabel(x, y, text){
+function drawLabel(x, y, text, mode){
   var dd = dpr;
   ctx.font = '600 ' + Math.round(11.5 * dd) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   var w = ctx.measureText(text).width, h = 16 * dd;
-  var left = Math.min(Math.max(x - w / 2, 8 * dd), cv.width - w - 8 * dd);
-  var top  = Math.min(Math.max(y - h / 2, 8 * dd), cv.height - h - 8 * dd);
-  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  var left = (mode === 'right') ? x + 7 * dd : (mode === 'left') ? x - w - 7 * dd : x - w / 2;
+  left = Math.min(Math.max(left, 6 * dd), cv.width - w - 6 * dd);
+  var top = Math.min(Math.max(y - h / 2, 4 * dd), cv.height - h - 4 * dd);
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
   roundRect(left - 5 * dd, top, w + 10 * dd, h, 4 * dd);
-  ctx.fillStyle = '#1b3350';
+  ctx.fillStyle = '#16304e';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(text, left, top + h / 2 + 0.4 * dd);
 }
 
@@ -651,7 +715,7 @@ function refresh(){
   document.getElementById('badge').textContent =
     P.BD + ' × ' + P.W + ' × ' + (P.BT + P.FH) + ' mm · ' + P.N + ' 齿 · ' + solids.length + ' 实体';
   document.getElementById('legend').textContent =
-    '齿距 ' + P.pitch.toFixed(2) + ' mm ｜ 齿底厚 ' + P.FT.toFixed(2) +
+    'Pitch ' + P.pitch.toFixed(2) + ' mm ｜ 齿厚 ' + P.FT.toFixed(2) +
     ' ｜ 齿隙 ' + P.FG.toFixed(2) + ' ｜ 齿顶宽 ' + P.topW.toFixed(2) + ' ｜ 共 ' + P.N + ' 齿';
   render();
 }
@@ -707,3 +771,5 @@ refresh();
 </script>
 </body>
 </html>
+
+
