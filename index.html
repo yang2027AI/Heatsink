@@ -337,8 +337,8 @@
           <input type="number" id="backFinThickness" value="4" min="0.5" max="20" step="0.1">
         </div>
         <div class="param-group">
-          <label>背鳍数量（每侧）</label>
-          <input type="number" id="backFinCount" value="1" min="1" max="10" step="1">
+          <label>背鳍数量（自动）</label>
+          <input type="number" id="backFinCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;" readonly>
         </div>
       </div>
 
@@ -355,8 +355,8 @@
           <input type="number" id="frontFinThickness" value="4" min="0.5" max="20" step="0.1">
         </div>
         <div class="param-group">
-          <label>前鳍数量（每侧）</label>
-          <input type="number" id="frontFinCount" value="1" min="1" max="10" step="1">
+          <label>前鳍数量（自动）</label>
+          <input type="number" id="frontFinCount" value="51" min="1" max="200" step="1" style="background:#1a1d2e; color:#4a9eff; font-weight:600;" readonly>
         </div>
       </div>
 
@@ -720,21 +720,27 @@ function buildHeatSink(params) {
     addBox(fx, BT + FH/2, 0, FT, FH, L);
   }
 
-  // Back fins: on the back face of the base (z = -L/2 side)
+  // Back fins: vertical fin array on the back face (z = -L/2 side), same style as main fins
   if (BF) {
-    const backZ = -L / 2;
-    for (let i = 0; i < BFC; i++) {
-      const fz = backZ - (BFT/2 + i * (BFT + FG)); // extending backward
-      addBox(0, BT + FH/2, fz, BW, FH, BFT);
+    const backZ = -L / 2 - BFT / 2; // just behind the base back face
+    const bfc = Math.max(1, Math.floor((BW + FG) / (FT + FG))); // reuse main fin pitch
+    const bfWidth = bfc * FT + (bfc - 1) * FG;
+    const bfStartX = -bfWidth / 2 + FT / 2;
+    for (let i = 0; i < bfc; i++) {
+      const fx = bfStartX + i * pitch;
+      addBox(fx, BT + FH/2, backZ, FT, FH, BFT);
     }
   }
 
-  // Front fins: on the front face of the base (z = +L/2 side)
+  // Front fins: vertical fin array on the front face (z = +L/2 side)
   if (FF) {
-    const frontZ = L / 2;
-    for (let i = 0; i < FFC; i++) {
-      const fz = frontZ + (FFT/2 + i * (FFT + FG)); // extending forward
-      addBox(0, BT + FH/2, fz, BW, FH, FFT);
+    const frontZ = L / 2 + FFT / 2; // just in front of the base front face
+    const ffc = Math.max(1, Math.floor((BW + FG) / (FT + FG)));
+    const ffWidth = ffc * FT + (ffc - 1) * FG;
+    const ffStartX = -ffWidth / 2 + FT / 2;
+    for (let i = 0; i < ffc; i++) {
+      const fx = ffStartX + i * pitch;
+      addBox(fx, BT + FH/2, frontZ, FT, FH, FFT);
     }
   }
 
@@ -1007,11 +1013,13 @@ function calcFinCount() {
   return Math.max(1, n);
 }
 
-// Listen for parameter changes to auto-update fin count
+// Listen for parameter changes to auto-update fin counts
 ['baseWidth', 'finThickness', 'finGap'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => {
     const n = calcFinCount();
     document.getElementById('finCount').value = n;
+    document.getElementById('backFinCount').value = n;
+    document.getElementById('frontFinCount').value = n;
   });
 });
 
@@ -1036,10 +1044,12 @@ function generate() {
     const baseVolume = params.baseWidth * params.baseThickness * params.length / 1000;
     let extraVol = 0;
     if (params.backFins) {
-      extraVol += params.backFinCount * params.baseWidth * params.finHeight * params.backFinThickness / 1000;
+      const bfc = Math.max(1, Math.floor((params.baseWidth + params.finGap) / (params.finThickness + params.finGap)));
+      extraVol += bfc * params.finThickness * params.finHeight * params.backFinThickness / 1000;
     }
     if (params.frontFins) {
-      extraVol += params.frontFinCount * params.baseWidth * params.finHeight * params.frontFinThickness / 1000;
+      const ffc = Math.max(1, Math.floor((params.baseWidth + params.finGap) / (params.finThickness + params.finGap)));
+      extraVol += ffc * params.finThickness * params.finHeight * params.frontFinThickness / 1000;
     }
     const totalVol = finVolume + baseVolume + extraVol;
 
